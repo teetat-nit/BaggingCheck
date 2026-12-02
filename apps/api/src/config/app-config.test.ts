@@ -40,8 +40,83 @@ describe('loadConfig', () => {
       }),
     ).toThrow(/debug/);
     expect(
-      loadConfig({ ...base, NODE_ENV: 'production', DB_SSL_MODE: 'verify-full' }).dbSslMode,
+      loadConfig({
+        ...base,
+        NODE_ENV: 'production',
+        DB_SSL_MODE: 'verify-full',
+        AUTH_LOCAL_SIGNING_KEY: 'pem-from-secrets-manager',
+      }).dbSslMode,
     ).toBe('verify-full');
+  });
+
+  it('enables local sign-in by default with safe session settings (ADR-009)', () => {
+    const { auth } = loadConfig(base);
+    expect(auth.oidc).toEqual([]);
+    expect(auth.cookieSecure).toBe(true);
+    expect(auth.local).toMatchObject({
+      issuer: 'urn:bagcheck:local',
+      audience: 'bagcheck-api',
+      accessTokenTtlSeconds: 900,
+      sessionMaxHours: 12,
+      lockoutThreshold: 5,
+    });
+  });
+
+  it('requires a signing key and Secure cookies in production', () => {
+    const prod = { ...base, NODE_ENV: 'production', DB_SSL_MODE: 'verify-full' };
+    expect(() => loadConfig(prod)).toThrow(/AUTH_LOCAL_SIGNING_KEY/);
+    expect(() =>
+      loadConfig({ ...prod, AUTH_LOCAL_SIGNING_KEY: 'k', AUTH_COOKIE_SECURE: 'false' }),
+    ).toThrow(/AUTH_COOKIE_SECURE/);
+  });
+
+  it('turns a single-line PEM with \\n back into a PEM', () => {
+    const c = loadConfig({ ...base, AUTH_LOCAL_SIGNING_KEY: 'line1\\nline2' });
+    expect(c.auth.local?.signingKeyPem).toBe('line1\nline2');
+  });
+
+  it('adds an OIDC provider (e.g. Entra ID) by configuration only', () => {
+    const c = loadConfig({
+      ...base,
+      AUTH_PROVIDERS: 'local,entra',
+      AUTH_OIDC_ENTRA_ISSUER: 'https://login.microsoftonline.com/t/v2.0',
+      AUTH_OIDC_ENTRA_AUDIENCE: 'api://bagcheck',
+      AUTH_OIDC_ENTRA_JWKS_URI: 'https://login.microsoftonline.com/t/discovery/v2.0/keys',
+      AUTH_OIDC_ENTRA_SUBJECT_CLAIM: 'oid',
+    });
+    expect(c.auth.oidc).toEqual([
+      {
+        id: 'entra',
+        issuer: 'https://login.microsoftonline.com/t/v2.0',
+        audience: 'api://bagcheck',
+        jwksUri: 'https://login.microsoftonline.com/t/discovery/v2.0/keys',
+        subjectClaim: 'oid',
+        rolesClaim: 'roles',
+        nameClaim: 'name',
+        emailClaim: 'email',
+        jitProvisioning: true,
+      },
+    ]);
+  });
+
+  it('rejects incomplete or insecure OIDC providers, and Entra-only setups need no local key', () => {
+    expect(() => loadConfig({ ...base, AUTH_PROVIDERS: 'entra' })).toThrow(
+      /AUTH_OIDC_ENTRA_ISSUER[\s\S]*AUTH_OIDC_ENTRA_AUDIENCE[\s\S]*AUTH_OIDC_ENTRA_JWKS_URI/,
+    );
+    const prodEntra = {
+      ...base,
+      NODE_ENV: 'production',
+      DB_SSL_MODE: 'verify-full',
+      AUTH_PROVIDERS: 'entra',
+      AUTH_OIDC_ENTRA_ISSUER: 'http://insecure.example',
+      AUTH_OIDC_ENTRA_AUDIENCE: 'a',
+      AUTH_OIDC_ENTRA_JWKS_URI: 'https://x.example/keys',
+    };
+    expect(() => loadConfig(prodEntra)).toThrow(/ISSUER must be an https URL/);
+    const ok = loadConfig({ ...prodEntra, AUTH_OIDC_ENTRA_ISSUER: 'https://idp.example' });
+    expect(ok.auth.local).toBeNull();
+    expect(() => loadConfig({ ...base, AUTH_PROVIDERS: 'local,local' })).toThrow(/duplicates/);
+    expect(() => loadConfig({ ...base, AUTH_PROVIDERS: 'Bad_Id' })).toThrow(/must match/);
   });
 
   it('defaults to verify-full when DB_SSL_MODE is unset', () => {

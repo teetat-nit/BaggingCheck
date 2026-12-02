@@ -78,6 +78,7 @@ The accent line on the left is the photo path. Every other call passes the JWT a
 | 004 | Aurora PostgreSQL Serverless v2 with append-only versions + RLS | Strong transactions for 409 and audit; RLS gives Area isolation in the DB; Aurora Serverless v2 bills per use and pauses when idle | Provisioned RDS (pays 24/7 for a low, shift-based load); DynamoDB (harder reporting and Fabric feed) |
 | 005 | Lot No. as the business key, one Lot in one Area | Matches the shop floor; makes search a unique-index hit | Composite key with Order No. |
 | 006 | Entra ID for identity, Area membership in the app DB | Uses company accounts; Area admins manage access without IT tickets | Cognito user pool (second identity store) |
+| 009 | **Amends 006:** local username/password sign-in first; Entra ID (Microsoft 365) added later by configuration as an OIDC provider | Start before the Entra app registration (D7) is ready; not every operator has an M365 licence | Waiting for Entra; Cognito |
 
 ## 3. Tech stack and monorepo layout
 
@@ -125,7 +126,7 @@ Eight core tables carry v1, plus a small idempotency\_key table (section 5). Pho
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
 | `area` | `id`, `code` (2–10 chars), `name_th`, `name_en`, `status` (active / retired), `min_photos`, `max_photos`, `reason_required_on_update`, `rules_version`, `created_at`, `updated_at` | `code` unique; a trigger blocks a `code` change once any `evidence_record` references the Area; no DELETE when referenced |
-| `app_user` | `id`, `entra_oid` (unique), `display_name`, `email`, `last_seen_at` | Upserted from token claims on first call |
+| `app_user` | `id`, `display_name`, `email`, `is_active`, `last_seen_at` | Provider-neutral (ADR-009). Sign-in methods: `local_credential` (username + scrypt hash) and `user_identity` (`provider`, `subject`, e.g. Entra `oid`); global roles in `user_app_role`; refresh sessions in `auth_session`. External users are created on first sign-in |
 | `user_area` | `user_id`, `area_id`, `role` (operator / supervisor / area\_admin) | PK (`user_id`, `area_id`, `role`) |
 | `evidence_record` | `id`, `lot_no`, `area_id`, `current_version_no`, `created_by`, `created_at` | `lot_no` UNIQUE (normalised: trimmed, upper-case); `area_id` immutable (trigger) |
 | `version` | `id`, `record_id`, `version_no`, `photo_count`, `reason`, `area_rules_version`, `created_by`, `created_at` | UNIQUE (`record_id`, `version_no`); append-only |
@@ -233,7 +234,7 @@ The baseline is OWASP ASVS Level 1, plus the controls below. Every item is testa
 
 | ID | Area | Requirement |
 | --- | --- | --- |
-| SEC-01 | Identity | Entra ID only; the API Gateway JWT authorizer checks `iss`, `aud`, `exp`, `nbf`. NestJS re-checks roles from the `roles` claim and Area from `user_area` (never trust a client-sent Area alone) |
+| SEC-01 | Identity | Enabled providers only (`AUTH_PROVIDERS`: `local` now, Entra ID later; ADR-009). Every token is verified for signature, `iss`, `aud`, `exp`, `nbf` (NestJS; API Gateway authorizer per ADR-009). Roles come from the token and/or `user_app_role`; Area from `user_area` (never trust a client-sent Area alone). Local accounts: scrypt hashes, lockout, rotating httpOnly refresh cookie |
 | SEC-02 | Authorization | Deny by default: a global `RolesGuard` + `AreaGuard`; every controller method declares `@Roles(...)`; a unit test fails if a route lacks it |
 | SEC-03 | Data isolation | PostgreSQL RLS by Area (section 4) and DB roles without UPDATE/DELETE on version tables |
 | SEC-04 | S3 | Block Public Access on account and bucket; bucket policy denies non-TLS (`aws:SecureTransport`) and requires SSE-KMS with the app's CMK; versioning on; CloudFront reaches the web bucket only via OAC |

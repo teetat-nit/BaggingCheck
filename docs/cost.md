@@ -22,6 +22,7 @@ Cost priority: see [ADR-000](adr/000-well-architected-priorities.md) (Cost 40% w
 | S3 gateway endpoint              | all         | —                                                                            | Free                                                   | n/a                     |
 | KMS CMK                          | all         | 1 key, rotation on                                                           | S3 Bucket Keys to cut KMS request cost                 | TBD                     |
 | Secrets Manager                  | all         | DB secrets, 30 d rotation                                                    | One secret per role                                    | TBD                     |
+| Secrets Manager (auth key)       | all         | 1 secret: ES256 signing key for local sign-in (ADR-009)                      | Read once per Lambda cold start, cached in memory      | TBD                     |
 | CloudWatch Logs / metrics        | all         | 30 d (Dev/Test), 90 d (Prod); EMF metrics                                    | No debug logs in Prod (enforced by config)             | TBD                     |
 | Budgets + Cost Anomaly Detection | per account | Alerts at 50/80/100%                                                         | —                                                      | Free tier               |
 
@@ -31,3 +32,6 @@ Cost priority: see [ADR-000](adr/000-well-architected-priorities.md) (Cost 40% w
 - Prisma connects lazily; pool `max` defaults to 1; idle connections close after 10 s.
 - `LOG_LEVEL=debug` is refused when `NODE_ENV=production`.
 - PWA never caches API responses or photos (no device storage, no repeated downloads).
+- Sign-in (ADR-009): local access tokens carry roles, so authorising a request needs **no DB
+  read**; external IdP identities are cached 5 min per Lambda. scrypt costs ~0.1–0.2 s of
+  Lambda CPU per login only. Auth uses no paid identity service (no Cognito MAU charges).

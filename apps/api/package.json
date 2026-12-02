@@ -16,7 +16,9 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "user:create": "tsx scripts/create-local-user.ts",
+    "auth:keygen": "node scripts/generate-signing-key.mjs"
   },
   "dependencies": {
     "@bagcheck/contracts": "workspace:*",
@@ -28,6 +30,7 @@
     "@prisma/client": "7.10.1",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
+    "jose": "6.2.19",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"

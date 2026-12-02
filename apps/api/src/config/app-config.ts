@@ -17,6 +17,50 @@ export interface AppConfig {
   dbSslMode: DbSslMode;
   dbSslCaPath: string | undefined;
   healthDbCheck: boolean;
+  auth: AuthConfig;
+}
+
+/** BagCheck's own username/password login (ADR-009). */
+export interface LocalAuthConfig {
+  issuer: string;
+  audience: string;
+  accessTokenTtlSeconds: number;
+  /** Absolute session length: one shift by default. */
+  sessionMaxHours: number;
+  /** Refresh fails after this long without use. */
+  sessionIdleMinutes: number;
+  /** ES256 private key, PKCS#8 PEM. Required in production; ephemeral in dev/test if unset. */
+  signingKeyPem: string | undefined;
+  lockoutThreshold: number;
+  lockoutMinutes: number;
+}
+
+/**
+ * An external OpenID Connect provider whose access tokens the API accepts directly
+ * (e.g. id `entra` = Microsoft Entra ID / Office 365). Configured only, no code per IdP.
+ */
+export interface OidcProviderConfig {
+  id: string;
+  issuer: string;
+  audience: string;
+  /**
+   * Signing keys URL, set explicitly (no runtime discovery call). For Entra ID:
+   * https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys
+   */
+  jwksUri: string;
+  subjectClaim: string;
+  rolesClaim: string;
+  nameClaim: string;
+  emailClaim: string;
+  /** Create the app_user on first sign-in (spec section 4: "upserted on first call"). */
+  jitProvisioning: boolean;
+}
+
+export interface AuthConfig {
+  local: LocalAuthConfig | null;
+  oidc: OidcProviderConfig[];
+  /** Secure flag on the refresh cookie. Only `false` for plain-http local dev. */
+  cookieSecure: boolean;
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -85,6 +129,94 @@ const parseOrigins = (raw: string | undefined, problems: string[]): string[] => 
   return origins;
 };
 
+const PROVIDER_ID = /^[a-z][a-z0-9-]{1,31}$/;
+
+/** Env values may carry PEMs with literal "\n" (single-line secrets): turn them back. */
+const pem = (raw: string | undefined): string | undefined =>
+  raw ? raw.replace(/\\n/g, '\n').trim() : undefined;
+
+const httpsUrl = (env: Env, key: string, problems: string[], allowHttp: boolean): string => {
+  const raw = env[key] ?? '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && !(allowHttp && u.protocol === 'http:')) {
+      problems.push(`${key} must be an https URL`);
+    }
+    return raw;
+  } catch {
+    problems.push(`${key} is required and must be a URL`);
+    return raw;
+  }
+};
+
+const loadAuthConfig = (
+  env: Env,
+  nodeEnv: AppConfig['nodeEnv'],
+  problems: string[],
+): AuthConfig => {
+  const ids = (env.AUTH_PROVIDERS ?? 'local')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (ids.length === 0) problems.push('AUTH_PROVIDERS must list at least one provider');
+  if (new Set(ids).size !== ids.length) problems.push('AUTH_PROVIDERS has duplicates');
+
+  const cookieSecure = env.AUTH_COOKIE_SECURE !== 'false';
+  if (nodeEnv === 'production' && !cookieSecure) {
+    problems.push('AUTH_COOKIE_SECURE=false is not allowed in production');
+  }
+
+  let local: LocalAuthConfig | null = null;
+  if (ids.includes('local')) {
+    const signingKeyPem = pem(env.AUTH_LOCAL_SIGNING_KEY);
+    if (nodeEnv === 'production' && !signingKeyPem) {
+      problems.push('AUTH_LOCAL_SIGNING_KEY is required in production when local login is on');
+    }
+    local = {
+      issuer: env.AUTH_LOCAL_ISSUER || 'urn:bagcheck:local',
+      audience: env.AUTH_LOCAL_AUDIENCE || 'bagcheck-api',
+      accessTokenTtlSeconds: intInRange(
+        env,
+        'AUTH_ACCESS_TOKEN_TTL_SECONDS',
+        900,
+        60,
+        3600,
+        problems,
+      ),
+      sessionMaxHours: intInRange(env, 'AUTH_SESSION_MAX_HOURS', 12, 1, 24, problems),
+      sessionIdleMinutes: intInRange(env, 'AUTH_SESSION_IDLE_MINUTES', 240, 5, 1440, problems),
+      signingKeyPem,
+      lockoutThreshold: intInRange(env, 'AUTH_LOCKOUT_THRESHOLD', 5, 3, 20, problems),
+      lockoutMinutes: intInRange(env, 'AUTH_LOCKOUT_MINUTES', 15, 1, 1440, problems),
+    };
+  }
+
+  const oidc: OidcProviderConfig[] = [];
+  for (const id of ids.filter((i) => i !== 'local')) {
+    if (!PROVIDER_ID.test(id)) {
+      problems.push(`AUTH_PROVIDERS entry "${id}" must match ${PROVIDER_ID.source}`);
+      continue;
+    }
+    const p = `AUTH_OIDC_${id.toUpperCase().replaceAll('-', '_')}_`;
+    const issuer = httpsUrl(env, `${p}ISSUER`, problems, nodeEnv !== 'production');
+    const audience = env[`${p}AUDIENCE`] ?? '';
+    if (!audience) problems.push(`${p}AUDIENCE is required`);
+    oidc.push({
+      id,
+      issuer,
+      audience,
+      jwksUri: httpsUrl(env, `${p}JWKS_URI`, problems, nodeEnv !== 'production'),
+      subjectClaim: env[`${p}SUBJECT_CLAIM`] || 'sub',
+      rolesClaim: env[`${p}ROLES_CLAIM`] || 'roles',
+      nameClaim: env[`${p}NAME_CLAIM`] || 'name',
+      emailClaim: env[`${p}EMAIL_CLAIM`] || 'email',
+      jitProvisioning: env[`${p}JIT`] !== 'false',
+    });
+  }
+
+  return { local, oidc, cookieSecure };
+};
+
 export const loadConfig = (env: Env = process.env): AppConfig => {
   const problems: string[] = [];
   const nodeEnv = oneOf(
@@ -121,6 +253,7 @@ export const loadConfig = (env: Env = process.env): AppConfig => {
     dbSslMode,
     dbSslCaPath: env.DB_SSL_CA_PATH || undefined,
     healthDbCheck,
+    auth: loadAuthConfig(env, nodeEnv, problems),
   };
 
   if (nodeEnv === 'production' && config.logLevel === 'debug') {

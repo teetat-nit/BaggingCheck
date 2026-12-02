@@ -14,6 +14,9 @@ Progress and open items: [docs/progress.md](docs/progress.md).
 - Every endpoint: DTO + validation, `@Roles(...)`, OpenAPI entry, at least one test.
 - DB changes only through Prisma migrations. Triggers, RLS, grants and CHECKs go in
   hand-written SQL migrations, and every new table needs explicit GRANTs (ADR-008).
+- Auth is deny-by-default: every route needs `@Public()`, `@Authenticated()` or `@Roles(...)`
+  (a unit test enforces it). Business code uses `@CurrentPrincipal()` only, never a provider's
+  token directly, so sign-in methods stay pluggable (ADR-009: local now, Entra ID later).
 - Trade-offs follow ADR-000: Cost > Scalability > Security > Performance, with SPEC section 7
   as a non-negotiable floor.
 - Ask before deploying to Test/Prod, `cdk destroy`, changing key data rules, adding paid
@@ -36,6 +39,8 @@ pnpm build               # includes the web 250 KB gzip budget check
 - `apps/api` — NestJS 12 (ESM). `src/common/prisma/prisma.service.ts` `withRls()` is the only
   way business code should run queries (sets `app.user_id` / `app.all_areas`).
 - `apps/api/prisma` — schema, migrations (`*_security_rls` holds RLS/triggers/grants), seed.
-- `apps/web` — React 19 PWA. No API or photo caching, ever (PDPA).
+- `apps/api/src/auth` — guards, decorators, token verifiers (`local/`, `oidc/`), `IdentityService`.
+- `apps/web` — React 19 PWA. No API or photo caching, ever (PDPA). Sign-in clients in
+  `src/auth/` (`AuthClient` interface; access token in memory only).
 - `packages/contracts` — error codes, roles, Lot No. rule, photo limits: shared by web + API.
 - `packages/config` — ESLint / TS / Prettier presets.

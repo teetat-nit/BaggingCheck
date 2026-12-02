@@ -25,6 +25,32 @@ pnpm dev                                   # API http://localhost:3000, web http
 - API docs (non-prod only): http://localhost:3000/api/docs
 - Health: http://localhost:3000/api/v1/health
 
+## Signing in
+
+BagCheck starts with its own username/password sign-in. Microsoft 365 (Entra ID) can be added
+later by configuration plus one web client class; see
+[ADR-009](docs/adr/009-local-login-pluggable-identity.md).
+
+**Local seed logins** (password = `SEED_LOCAL_PASSWORD` from `apps/api/.env`):
+
+| Username                                                   | App role   | Area access           |
+| ---------------------------------------------------------- | ---------- | --------------------- |
+| `sb.operator`, `bb.operator`, `gr.operator`, `rp.operator` | Operator   | own Area (operator)   |
+| `sb.supervisor`, `bb.supervisor`, …                        | Supervisor | own Area (supervisor) |
+| `sb.areaadmin`, `bb.areaadmin`, …                          | AreaAdmin  | own Area (area admin) |
+| `qa.cs`                                                    | QaCs       | all Areas, read-only  |
+
+**Real accounts** (until the Admin screens in M5): creates the user with a one-time password
+that must be changed at first sign-in.
+
+```sh
+pnpm --filter @bagcheck/api user:create -- --username emp10234 --name "Somchai P." \
+  --role Operator --area SB:operator
+```
+
+In AWS, set `AUTH_LOCAL_SIGNING_KEY` from Secrets Manager (`pnpm --filter @bagcheck/api auth:keygen`
+prints a new one). The API refuses to start in production without it.
+
 ## Quality gates
 
 | Command                 | What it checks                                                      |

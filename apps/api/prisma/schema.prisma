@@ -67,24 +67,110 @@ model Area {
   @@map("area")
 }
 
+/// Global app roles (spec section 1). For external IdPs (e.g. Entra ID app roles) they can
+/// also arrive in the token; for local accounts they live only in user_app_role.
+enum AppRoleName {
+  Operator
+  Supervisor
+  AreaAdmin
+  QaCs
+
+  @@map("app_role")
+}
+
+/// One person, however they sign in. Login methods hang off it (ADR-009):
+/// local_credential (username + password) and user_identity (external IdPs such as Entra ID).
 model AppUser {
   id          String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
-  /// Entra ID object id (`oid` claim).
-  entraOid    String    @unique @map("entra_oid") @db.Uuid
   displayName String    @map("display_name") @db.VarChar(200)
   /// Shown to Area admins only; never written to logs (SEC-14).
   email       String?   @db.VarChar(320)
+  /// Disabled users cannot sign in or refresh, whatever the provider.
+  isActive    Boolean   @default(dbgenerated("true")) @map("is_active")
   lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
 
-  areas         UserArea[]
-  records       EvidenceRecord[]
-  versions      Version[]
-  photos        Photo[]
-  auditEntries  AuditLog[]
-  idempotencies IdempotencyKey[]
+  areas           UserArea[]
+  appRoles        UserAppRole[]
+  identities      UserIdentity[]
+  localCredential LocalCredential?
+  sessions        AuthSession[]
+  records         EvidenceRecord[]
+  versions        Version[]
+  photos          Photo[]
+  auditEntries    AuditLog[]
+  idempotencies   IdempotencyKey[]
 
   @@map("app_user")
+}
+
+/// Link to an external identity provider account (e.g. provider 'entra', subject = `oid`).
+/// Adding Microsoft 365 / any OIDC IdP later only adds rows here: no schema change.
+model UserIdentity {
+  provider  String   @db.VarChar(32)
+  subject   String   @db.VarChar(255)
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([provider, subject])
+  @@index([userId])
+  @@map("user_identity")
+}
+
+/// Local username + password login (ADR-009). Hash format: see password-hasher.ts.
+model LocalCredential {
+  userId             String    @id @map("user_id") @db.Uuid
+  /// Lower-case login name, e.g. an employee id. Not an email, so no PII is required.
+  username           String    @unique @db.VarChar(64)
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  passwordUpdatedAt  DateTime  @default(dbgenerated("CURRENT_TIMESTAMP")) @map("password_updated_at") @db.Timestamptz(6)
+  failedAttempts     Int       @default(dbgenerated("0")) @map("failed_attempts") @db.SmallInt
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(6)
+  mustChangePassword Boolean   @default(dbgenerated("true")) @map("must_change_password")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("local_credential")
+}
+
+/// Refresh-token session (local login). Only a SHA-256 of the refresh secret is stored.
+model AuthSession {
+  id                  String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  provider            String    @default(dbgenerated("'local'::character varying")) @db.VarChar(32)
+  refreshHash         String    @map("refresh_hash") @db.Char(64)
+  /// The hash replaced by the latest rotation: reuse after the grace window = token theft.
+  previousRefreshHash String?   @map("previous_refresh_hash") @db.Char(64)
+  rotatedAt           DateTime? @map("rotated_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt          DateTime  @default(dbgenerated("CURRENT_TIMESTAMP")) @map("last_used_at") @db.Timestamptz(6)
+  /// Absolute end of the session (one shift by default), whatever the activity.
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokeReason        String?   @map("revoke_reason") @db.VarChar(20)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_session")
+}
+
+/// Global app roles granted in the app DB (always used for local accounts; merged with
+/// IdP-supplied roles for external providers).
+model UserAppRole {
+  userId    String      @map("user_id") @db.Uuid
+  role      AppRoleName
+  createdAt DateTime    @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([userId, role])
+  @@map("user_app_role")
 }
 
 model UserArea {
