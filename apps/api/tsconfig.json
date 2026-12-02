@@ -1,0 +1,12 @@
+{
+  "extends": "@bagcheck/config/tsconfig.node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strictPropertyInitialization": false
+  },
+  "include": ["src", "test", "scripts", "prisma", "prisma.config.ts", "vitest.config.ts"]
+}

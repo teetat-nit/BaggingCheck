@@ -1,0 +1,56 @@
+# Spec section 11, pipeline 1 (pull request). Red gate = blocked merge.
+# Steps that need later milestones are listed at the bottom and get added as they land.
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4 # version comes from package.json "packageManager"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Prettier check
+        run: pnpm format:check
+
+      - name: Type check (tsc --noEmit, all packages)
+        run: pnpm typecheck
+
+      - name: Unit tests + coverage thresholds
+        run: pnpm test
+
+      - name: DB integration tests (Testcontainers PostgreSQL 16, real migrations + RLS)
+        run: pnpm test:integration
+
+      - name: Build web + api (includes the 250 KB gzip bundle budget)
+        run: pnpm build
+
+      - name: Dependency audit (high/critical = fail)
+        run: pnpm audit --audit-level=high
+
+      # Added in later milestones:
+      #   M3: OpenAPI drift check (docs/openapi.json)
+      #   M6: cdk synth + cdk-nag, cdk diff against Dev posted as a PR comment

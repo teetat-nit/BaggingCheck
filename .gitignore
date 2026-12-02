@@ -1,0 +1,26 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+dev-dist/
+
+# Env files hold local credentials: never commit them (SEC-06). Commit .env.example only.
+.env
+.env.*
+!.env.example
+
+# Prisma generated client (rebuilt by `prisma generate`)
+apps/api/src/generated/
+
+# CDK
+infra/cdk.out/
+cdk.context.json
+
+# Playwright
+e2e/test-results/
+e2e/playwright-report/
+
+.DS_Store
+Thumbs.db
+*.log

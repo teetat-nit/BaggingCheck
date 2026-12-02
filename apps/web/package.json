@@ -1,0 +1,40 @@
+{
+  "name": "@bagcheck/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BagCheck PWA (React + TypeScript + Vite).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/check-bundle.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@bagcheck/contracts": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "i18next": "27.2.10",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3",
+    "react-router": "8.5.3"
+  },
+  "devDependencies": {
+    "@bagcheck/config": "workspace:*",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "jsdom": "31.0.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
+  }
+}

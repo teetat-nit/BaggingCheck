@@ -1,0 +1,5 @@
+# Keep LF everywhere (Prettier endOfLine: lf; Linux CI and Lambda).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary

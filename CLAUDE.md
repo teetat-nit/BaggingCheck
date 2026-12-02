@@ -1,0 +1,41 @@
+# BagCheck — agent guide
+
+**Source of truth:** [docs/SPEC.md](docs/SPEC.md). Read it first. Decisions that amend it are in
+[docs/adr/](docs/adr/) (ADR-007 changes the stack versions and API test runner).
+Progress and open items: [docs/progress.md](docs/progress.md).
+
+## Rules (from SPEC section 0, short form)
+
+- Work milestone by milestone (SPEC section 14). Don't start the next one until the current one
+  passes its acceptance criteria with CI green.
+- TypeScript strict; no `any` without a justifying comment.
+- Never hard-code secrets, account IDs, Regions or ARNs.
+- Never weaken a security control to make a test pass: stop and ask.
+- Every endpoint: DTO + validation, `@Roles(...)`, OpenAPI entry, at least one test.
+- DB changes only through Prisma migrations. Triggers, RLS, grants and CHECKs go in
+  hand-written SQL migrations, and every new table needs explicit GRANTs (ADR-008).
+- Trade-offs follow ADR-000: Cost > Scalability > Security > Performance, with SPEC section 7
+  as a non-negotiable floor.
+- Ask before deploying to Test/Prod, `cdk destroy`, changing key data rules, adding paid
+  services, or changing IAM trust / KMS policies / network exposure.
+
+## Commands
+
+```sh
+pnpm install
+docker compose up -d && cp apps/api/.env.example apps/api/.env && pnpm db:setup
+pnpm dev                 # contracts watch + API :3000 + web :5173
+pnpm lint && pnpm format:check && pnpm typecheck
+pnpm test                # unit tests + coverage gates (no DB)
+pnpm test:integration    # real PostgreSQL 16 via Testcontainers (needs Docker)
+pnpm build               # includes the web 250 KB gzip budget check
+```
+
+## Layout
+
+- `apps/api` — NestJS 12 (ESM). `src/common/prisma/prisma.service.ts` `withRls()` is the only
+  way business code should run queries (sets `app.user_id` / `app.all_areas`).
+- `apps/api/prisma` — schema, migrations (`*_security_rls` holds RLS/triggers/grants), seed.
+- `apps/web` — React 19 PWA. No API or photo caching, ever (PDPA).
+- `packages/contracts` — error codes, roles, Lot No. rule, photo limits: shared by web + API.
+- `packages/config` — ESLint / TS / Prettier presets.

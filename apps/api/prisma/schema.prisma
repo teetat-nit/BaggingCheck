@@ -1,0 +1,218 @@
+// BagCheck data model (spec section 4).
+//
+// Rules that Prisma cannot express live in raw SQL migrations and are the real enforcement:
+//   - append-only triggers on version / version_photo / audit_log / confirmed photos
+//   - Area code lock after first use, immutable evidence_record.area_id / lot_no
+//   - audit triggers on area and user_area
+//   - least-privilege grants for bagcheck_api / bagcheck_readonly
+//   - Row-Level Security by Area
+// See prisma/migrations/*_security_rls/migration.sql.
+//
+// Ids are UUID v7 (time-ordered: index-friendly inserts at scale), generated in the DB by
+// uuid_generate_v7() so raw SQL and Prisma inserts behave the same.
+//
+// Server-owned columns (timestamps, counters, photo status) use dbgenerated() defaults so
+// Prisma never sends them in INSERTs: the API role has no INSERT grant on them (ADR-008).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AreaStatus {
+  active
+  retired
+
+  @@map("area_status")
+}
+
+enum AreaRole {
+  operator
+  supervisor
+  area_admin
+
+  @@map("area_role")
+}
+
+enum PhotoStatus {
+  pending
+  confirmed
+
+  @@map("photo_status")
+}
+
+model Area {
+  id                     String     @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code                   String     @unique @db.VarChar(10)
+  nameTh                 String     @map("name_th") @db.VarChar(100)
+  nameEn                 String     @map("name_en") @db.VarChar(100)
+  status                 AreaStatus @default(active)
+  minPhotos              Int        @default(1) @map("min_photos") @db.SmallInt
+  maxPhotos              Int        @default(10) @map("max_photos") @db.SmallInt
+  reasonRequiredOnUpdate Boolean    @default(true) @map("reason_required_on_update")
+  /// Bumped by trigger whenever a rule column changes; copied onto each version (invariant 6).
+  rulesVersion           Int        @default(dbgenerated("1")) @map("rules_version")
+  createdAt              DateTime   @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime   @default(dbgenerated("CURRENT_TIMESTAMP")) @map("updated_at") @db.Timestamptz(6)
+
+  records EvidenceRecord[]
+  users   UserArea[]
+
+  @@map("area")
+}
+
+model AppUser {
+  id          String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  /// Entra ID object id (`oid` claim).
+  entraOid    String    @unique @map("entra_oid") @db.Uuid
+  displayName String    @map("display_name") @db.VarChar(200)
+  /// Shown to Area admins only; never written to logs (SEC-14).
+  email       String?   @db.VarChar(320)
+  lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  areas         UserArea[]
+  records       EvidenceRecord[]
+  versions      Version[]
+  photos        Photo[]
+  auditEntries  AuditLog[]
+  idempotencies IdempotencyKey[]
+
+  @@map("app_user")
+}
+
+model UserArea {
+  userId    String   @map("user_id") @db.Uuid
+  areaId    String   @map("area_id") @db.Uuid
+  role      AreaRole
+  createdAt DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+  area Area    @relation(fields: [areaId], references: [id], onDelete: Restrict)
+
+  @@id([userId, areaId, role])
+  @@index([areaId])
+  @@map("user_area")
+}
+
+model EvidenceRecord {
+  id               String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  /// Business key: trimmed + upper-case (CHECK constraint), globally unique.
+  lotNo            String   @unique @map("lot_no") @db.VarChar(30)
+  /// Fixed when the record is first created (trigger blocks changes).
+  areaId           String   @map("area_id") @db.Uuid
+  /// 0 = claimed by a first presign but not saved yet; versions start at 1.
+  currentVersionNo Int      @default(dbgenerated("0")) @map("current_version_no")
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  area     Area      @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  creator  AppUser   @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  versions Version[]
+  photos   Photo[]
+
+  @@index([areaId, createdAt(sort: Desc)])
+  @@map("evidence_record")
+}
+
+model Version {
+  id               String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  recordId         String   @map("record_id") @db.Uuid
+  versionNo        Int      @map("version_no")
+  photoCount       Int      @map("photo_count") @db.SmallInt
+  reason           String?  @db.VarChar(500)
+  areaRulesVersion Int      @map("area_rules_version")
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+
+  record  EvidenceRecord @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  creator AppUser        @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  photos  VersionPhoto[]
+
+  // Serves both "version n of a record" and "latest first" (B-tree scans backwards),
+  // so no separate (record_id, version_no desc) index is needed.
+  @@unique([recordId, versionNo])
+  @@map("version")
+}
+
+model Photo {
+  id          String      @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  recordId    String      @map("record_id") @db.Uuid
+  s3Key       String      @unique @map("s3_key") @db.VarChar(200)
+  /// Base64 SHA-256 as sent in x-amz-checksum-sha256.
+  sha256      String      @db.Char(44)
+  bytes       Int
+  contentType String      @map("content_type") @db.VarChar(20)
+  width       Int?        @db.SmallInt
+  height      Int?        @db.SmallInt
+  takenAt     DateTime?   @map("taken_at") @db.Timestamptz(6)
+  uploadedBy  String      @map("uploaded_by") @db.Uuid
+  status      PhotoStatus @default(dbgenerated("'pending'::photo_status"))
+  /// Needed for the 24 h pending-upload cleanup (section 5).
+  createdAt   DateTime    @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+  confirmedAt DateTime?   @map("confirmed_at") @db.Timestamptz(6)
+
+  record   EvidenceRecord @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  uploader AppUser        @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+  versions VersionPhoto[]
+
+  @@index([recordId])
+  @@index([status, createdAt])
+  @@map("photo")
+}
+
+model VersionPhoto {
+  versionId String @map("version_id") @db.Uuid
+  photoId   String @map("photo_id") @db.Uuid
+  position  Int    @db.SmallInt
+
+  version Version @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  photo   Photo   @relation(fields: [photoId], references: [id], onDelete: Restrict)
+
+  @@id([versionId, photoId])
+  @@unique([versionId, position])
+  @@index([photoId])
+  @@map("version_photo")
+}
+
+model AuditLog {
+  id       String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  /// Null for system actions (migrations, seed).
+  actorId  String?  @map("actor_id") @db.Uuid
+  entity   String   @db.VarChar(50)
+  entityId String   @map("entity_id") @db.Uuid
+  action   String   @db.VarChar(10)
+  before   Json?
+  after    Json?
+  at       DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @db.Timestamptz(6)
+
+  actor AppUser? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entity, entityId, at(sort: Desc)])
+  @@map("audit_log")
+}
+
+/// Idempotency-Key replay store for POST /versions (section 5). Scoped per user so one user
+/// can never replay another user's response.
+model IdempotencyKey {
+  userId         String   @map("user_id") @db.Uuid
+  key            String   @db.Uuid
+  /// SHA-256 hex of the canonical request, to reject the same key with a different body.
+  requestHash    String   @map("request_hash") @db.Char(64)
+  responseStatus Int      @map("response_status") @db.SmallInt
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_key")
+}

@@ -1,0 +1,39 @@
+# Local development stack (spec section 10, env "local"): PostgreSQL 16 + LocalStack S3.
+# Ports bind to 127.0.0.1 only, so nothing is exposed to the office network.
+#   docker compose up -d && pnpm db:setup
+name: bagcheck
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # Local-only superuser, used by `pnpm db:bootstrap` to create the app roles.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  localstack:
+    image: localstack/localstack:4
+    environment:
+      SERVICES: s3
+      # Newer LocalStack images may require a (free) auth token; put it in your shell env.
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+    ports:
+      - '127.0.0.1:4566:4566'
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs http://localhost:4566/_localstack/health | grep -q s3']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

@@ -1,0 +1,7 @@
+{
+  "extends": "@bagcheck/config/tsconfig.react.json",
+  "compilerOptions": {
+    "types": ["vite/client", "vite-plugin-pwa/react", "@testing-library/jest-dom/vitest"]
+  },
+  "include": ["src", "vite.config.ts", "vitest.setup.ts"]
+}

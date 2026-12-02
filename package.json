@@ -1,0 +1,33 @@
+{
+  "name": "bagcheck",
+  "private": true,
+  "type": "module",
+  "description": "BagCheck MVP v1: bagging evidence photos per Lot No., versioned and auditable, separated by production Area.",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @bagcheck/contracts build && concurrently -k -n contracts,api,web -c gray,blue,green \"pnpm --filter @bagcheck/contracts dev\" \"pnpm --filter @bagcheck/api dev\" \"pnpm --filter @bagcheck/web dev\"",
+    "build": "pnpm -r build",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:integration": "pnpm --filter @bagcheck/api test:integration",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:bootstrap": "pnpm --filter @bagcheck/api db:bootstrap",
+    "db:migrate": "pnpm --filter @bagcheck/api db:migrate",
+    "db:seed": "pnpm --filter @bagcheck/api db:seed",
+    "db:setup": "pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed"
+  },
+  "devDependencies": {
+    "@bagcheck/config": "workspace:*",
+    "concurrently": "10.1.0",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  }
+}
