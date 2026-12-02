@@ -1,6 +1,6 @@
 /**
  * Local / Dev seed (spec sections 10 and 13): the 4 initial Areas, one user per role per
- * Area plus a QA/CS user, and 20 Lots (5 per Area) in each state. Idempotent: existing rows
+ * Area plus a QA/CS user (each with a local login, ADR-009), and 20 Lots (5 per Area). Idempotent: existing rows
  * are left alone, so it is safe to re-run. Never run against Test or Prod, and never copy
  * production photos into Dev/Test (S3 keys here point at objects that do not exist).
  *
@@ -11,8 +11,9 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { buildPhotoKey, DEFAULT_AREA_RULES } from '@bagcheck/contracts';
+import { PasswordHasher } from '../src/auth/local/password-hasher.js';
 import { uuidv7 } from '../src/common/ids.js';
-import { type AreaRole, PrismaClient } from '../src/generated/prisma/client.js';
+import { type AppRoleName, type AreaRole, PrismaClient } from '../src/generated/prisma/client.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -31,14 +32,55 @@ const AREAS = [
 
 const ROLES: AreaRole[] = ['operator', 'supervisor', 'area_admin'];
 
-/** Deterministic fake Entra object ids so the mock issuer (M2) can mint matching tokens. */
-const seedOid = (n: number): string => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
+/**
+ * Shared dev password for every seeded login. Override with SEED_LOCAL_PASSWORD. Seeded users
+ * are not forced to change it (convenience in dev); real users are created with
+ * must_change_password = true.
+ */
+const SEED_PASSWORD = process.env.SEED_LOCAL_PASSWORD ?? 'BagCheck-dev-2026';
+const hasher = new PasswordHasher();
+let seedHash: Promise<string> | undefined;
+
+const APP_ROLE_FOR: Record<AreaRole, AppRoleName> = {
+  operator: 'Operator',
+  supervisor: 'Supervisor',
+  area_admin: 'AreaAdmin',
+};
 
 const fakeSha256 = (s: string): string => createHash('sha256').update(s).digest('base64');
 
-const ensureUser = async (oid: string, displayName: string, email: string) =>
-  (await prisma.appUser.findUnique({ where: { entraOid: oid } })) ??
-  prisma.appUser.create({ data: { entraOid: oid, displayName, email } });
+/** Creates (once) a user with a local login and one global app role. */
+const ensureUser = async (
+  username: string,
+  displayName: string,
+  email: string,
+  appRole: AppRoleName,
+) => {
+  const existing = await prisma.localCredential.findUnique({
+    where: { username },
+    include: { user: true },
+  });
+  const user =
+    existing?.user ??
+    (await prisma.appUser.create({
+      data: {
+        displayName,
+        email,
+        localCredential: {
+          create: {
+            username,
+            passwordHash: await (seedHash ??= hasher.hash(SEED_PASSWORD)),
+            mustChangePassword: false,
+          },
+        },
+      },
+    }));
+  await prisma.userAppRole.createMany({
+    data: [{ userId: user.id, role: appRole }],
+    skipDuplicates: true,
+  });
+  return user;
+};
 
 const addConfirmedPhoto = async (recordId: string, areaCode: string, lotNo: string, by: string) => {
   const id = uuidv7();
@@ -92,9 +134,7 @@ const saveVersion = async (
 };
 
 const main = async () => {
-  let n = 1;
-  const qa = await ensureUser(seedOid(n++), 'QA/CS Reviewer', 'qa.cs@bagcheck.local');
-  console.log(`QA/CS user ${qa.id}`);
+  await ensureUser('qa.cs', 'QA/CS Reviewer', 'qa.cs@bagcheck.local', 'QaCs');
 
   for (const a of AREAS) {
     const area =
@@ -110,10 +150,13 @@ const main = async () => {
 
     const users: Partial<Record<AreaRole, string>> = {};
     for (const role of ROLES) {
+      // e.g. sb.operator, sb.supervisor, sb.areaadmin
+      const username = `${a.code.toLowerCase()}.${role.replace('_', '')}`;
       const u = await ensureUser(
-        seedOid(n++),
+        username,
         `${a.code} ${role.replace('_', ' ')}`,
-        `${a.code.toLowerCase()}.${role}@bagcheck.local`,
+        `${username}@bagcheck.local`,
+        APP_ROLE_FOR[role],
       );
       users[role] = u.id;
       await prisma.userArea.createMany({
@@ -167,12 +210,15 @@ const main = async () => {
         }
       }
     }
-    console.log(`Area ${a.code}: users and 5 Lots ready`);
+    console.log(
+      `Area ${a.code}: users (${a.code.toLowerCase()}.operator / .supervisor / .areaadmin) and 5 Lots ready`,
+    );
   }
 };
 
 try {
   await main();
+  console.log(`Seed logins use password from SEED_LOCAL_PASSWORD (dev default applies if unset).`);
 } finally {
   await prisma.$disconnect();
 }

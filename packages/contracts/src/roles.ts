@@ -10,6 +10,12 @@ export const AppRole = {
 } as const;
 export type AppRole = (typeof AppRole)[keyof typeof AppRole];
 
+export const ALL_APP_ROLES: readonly AppRole[] = Object.values(AppRole);
+
+/** Narrow untrusted strings (e.g. an IdP `roles` claim) to known app roles. */
+export const isAppRole = (value: unknown): value is AppRole =>
+  typeof value === 'string' && (ALL_APP_ROLES as readonly string[]).includes(value);
+
 /** Per-Area role stored in `user_area.role`. QA/CS is global, so it has no per-Area row. */
 export const AreaRole = {
   operator: 'operator',

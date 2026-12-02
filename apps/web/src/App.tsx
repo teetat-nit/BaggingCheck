@@ -1,19 +1,39 @@
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
+import { RequireAuth } from './auth/RequireAuth.js';
+import { useAuth } from './auth/useAuth.js';
 import { OfflineBanner } from './components/OfflineBanner.js';
+import { ChangePasswordPage } from './pages/ChangePasswordPage.js';
 import { HomePage } from './pages/HomePage.js';
+import { LoginPage } from './pages/LoginPage.js';
 
 // Report and Admin are code-split so Operators never download them (performance budget,
 // spec section 6). Their real screens arrive in M5.
 const ComingSoon = lazy(() => import('./pages/ComingSoonPage.js'));
 
-export const App = () => {
+const TopBar = () => {
   const { t, i18n } = useTranslation();
+  const { status, me, signOut } = useAuth();
   return (
-    <div className="app">
-      <header className="topbar">
-        <strong>{t('appName')}</strong>
+    <header className="topbar">
+      <strong>{t('appName')}</strong>
+      <span className="topbar-actions">
+        {status === 'signedIn' && me && (
+          <>
+            <span className="topbar-user" title={me.displayName}>
+              {me.displayName}
+            </span>
+            {me.provider === 'local' && (
+              <Link className="link" to="/change-password">
+                {t('changePassword')}
+              </Link>
+            )}
+            <button type="button" className="link" onClick={() => void signOut()}>
+              {t('signOut')}
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="link"
@@ -21,18 +41,61 @@ export const App = () => {
         >
           {t('language')}
         </button>
-      </header>
-      <OfflineBanner />
-      <main>
-        <Suspense fallback={null}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/report/*" element={<ComingSoon />} />
-            <Route path="/admin/*" element={<ComingSoon />} />
-            <Route path="*" element={<ComingSoon />} />
-          </Routes>
-        </Suspense>
-      </main>
-    </div>
+      </span>
+    </header>
   );
 };
+
+export const App = () => (
+  <div className="app">
+    <TopBar />
+    <OfflineBanner />
+    <main>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/change-password"
+            element={
+              <RequireAuth allowDuringPasswordChange>
+                <ChangePasswordPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/"
+            element={
+              <RequireAuth>
+                <HomePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/report/*"
+            element={
+              <RequireAuth roles={['Supervisor', 'QaCs']}>
+                <ComingSoon />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/*"
+            element={
+              <RequireAuth roles={['AreaAdmin']}>
+                <ComingSoon />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <RequireAuth>
+                <ComingSoon />
+              </RequireAuth>
+            }
+          />
+        </Routes>
+      </Suspense>
+    </main>
+  </div>
+);

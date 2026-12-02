@@ -34,7 +34,26 @@ standalone PostgreSQL was not allowed. It runs in `pr.yml` on the first PR, or l
 Docker (`pnpm test:integration`) or `TEST_ADMIN_DATABASE_URL=<superuser URL>`.
 M1 is not done until that run is green (ground rule 1).
 
-## Next: M2 — Auth and Area access
+## BC-11 (part of M2) — Local sign-in, pluggable identity providers — code complete, DB tests not yet run
 
-JWT validation (mock issuer locally), `RolesGuard` + `AreaGuard`, `@Public()` on health,
-deny-by-default route test (SEC-02), `/me`, `/areas`, spec tests 3, 4, 10.
+Decision: [ADR-009](adr/009-local-login-pluggable-identity.md) (amends ADR-006 / SEC-01).
+
+- DB migration `…_auth_local_and_identities`: `local_credential`, `user_identity`,
+  `auth_session`, `user_app_role`; `app_user.entra_oid` moved to `user_identity`; column-level
+  grants; audit on role grants.
+- API: global `AuthGuard` + `RolesGuard` (deny by default), `@Public` / `@Authenticated` /
+  `@Roles`, local ES256 tokens, scrypt passwords, lockout, rotating refresh cookie with reuse
+  detection, CSRF header, temporary passwords, `GET /me`, `GET /auth/providers`, and a ready
+  (off by default) OIDC verifier for Entra ID. SEC-02 route-metadata test.
+- Web: `AuthClient` abstraction + `LocalAuthClient`, login and change-password pages, route
+  guard, silent refresh on reload and on 401, sign-out. Token in memory only.
+- Tools: `user:create` CLI (one-time password), `auth:keygen`, seed logins for every role.
+- Tests: API unit 79 (tokens, OIDC, cookies, service, guards, SEC-02), web 15, integration
+  `auth.int.test.ts` (login → /me → refresh → logout against PostgreSQL; JIT provisioning).
+
+**Open:** integration suite still needs its first green CI run (with M1).
+
+## Next: M2 remainder — Area access
+
+`AreaGuard` (Area from `user_area`, never from the client), `GET /areas`, spec tests 3 and 4.
+Spec test 10 (wrong audience) is covered at the NestJS layer; the API Gateway part lands in M6.

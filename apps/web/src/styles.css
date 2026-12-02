@@ -136,3 +136,34 @@ main {
   outline: 3px solid #f59e0b;
   outline-offset: 2px;
 }
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-user {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Credentials keep their case (Lot No. inputs are upper-cased). */
+.input-plain {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.btn-secondary {
+  background: #ffffff;
+  color: var(--brand);
+  border: 2px solid var(--brand);
+}
+
+h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}

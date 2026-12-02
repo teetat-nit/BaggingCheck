@@ -87,7 +87,7 @@ export interface Fixture {
 
 const insertUser = async (c: pg.Client, name: string): Promise<string> => {
   const r = await c.query<{ id: string }>(
-    'INSERT INTO app_user (entra_oid, display_name) VALUES (gen_random_uuid(), $1) RETURNING id',
+    'INSERT INTO app_user (display_name) VALUES ($1) RETURNING id',
     [name],
   );
   return r.rows[0]!.id;

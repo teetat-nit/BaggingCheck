@@ -3,6 +3,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App.js';
+import { AuthProvider } from './auth/AuthProvider.js';
+import { createAuthClients } from './auth/clients.js';
 import './i18n.js';
 import './styles.css';
 
@@ -17,15 +19,20 @@ const queryClient = new QueryClient({
   },
 });
 
+// Created once: clients hold the in-memory access token for the page's lifetime.
+const authClients = createAuthClients();
+
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
 
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <AuthProvider clients={authClients}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -4,14 +4,16 @@ import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { ProblemDetailsFilter } from './common/http/problem-details.filter.js';
 import { RequestLoggingInterceptor } from './common/http/request-logging.interceptor.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { UsersModule } from './users/users.module.js';
 
 /**
  * Root module. Config is injected (not read from process.env inside providers) so tests and
  * the Lambda handler can pass their own validated config.
  *
- * Module plan (spec section 3): auth (M2), areas, users, records, photos (M3), reports,
- * audit (M5) are added milestone by milestone.
+ * Module plan (spec section 3): auth + users (/me) are in; areas, records, photos (M3),
+ * reports, audit (M5) are added milestone by milestone.
  */
 @Global()
 @Module({})
@@ -19,7 +21,7 @@ export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [PrismaModule, HealthModule],
+      imports: [PrismaModule, AuthModule.forRoot(config), HealthModule, UsersModule],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },

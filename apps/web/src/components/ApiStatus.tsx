@@ -11,7 +11,7 @@ export const ApiStatus = () => {
   const { t } = useTranslation();
   const q = useQuery({
     queryKey: ['health'],
-    queryFn: ({ signal }) => apiGet<Health>('/health', signal),
+    queryFn: ({ signal }) => apiGet<Health>('/health', signal, false),
     retry: 0,
   });
   const label = q.isPending
