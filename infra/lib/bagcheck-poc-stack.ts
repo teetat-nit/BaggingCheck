@@ -1,6 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
-import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpUrlIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
@@ -8,7 +8,6 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import type { Construct } from 'constructs';
 
@@ -45,20 +44,19 @@ export interface BagcheckPocStackProps extends cdk.StackProps {
   happyPath: (scope: Construct) => HappyPathRefs;
   /** API + setup image (Dockerfile target "aws"). */
   apiImage: ecs.ContainerImage;
-  /** Built web app (apps/web/dist). Omitted in tests. */
-  webSource?: s3deploy.ISource;
   /** Secrets Manager name of the ES256 sign-in key, created by tools/poc-deploy.mjs. */
   signingKeySecretName: string;
 }
 
 const API_PORT = 3000;
-/** CloudFront adds this header; the load balancer forwards only matching requests to BagCheck. */
+/** API Gateway adds this header; the load balancer forwards only matching requests to BagCheck. */
 export const ORIGIN_HEADER = 'X-BagCheck-Origin';
 
 /**
- * BagCheck POC (docs/backlog/poc-aws-deploy-backlog.md, ADR-013): the API as a Fargate service
- * on the Happy Path cluster, network and load balancer; Aurora Serverless v2; S3 photos; the
- * web app on CloudFront (HTTPS, which the phone camera needs). Everything is removable.
+ * BagCheck POC (docs/backlog/poc-aws-deploy-backlog.md, ADR-013): the API (which also serves the
+ * web app) as a Fargate service on the Happy Path cluster, network and load balancer, behind an
+ * API Gateway HTTP API for HTTPS (the phone camera needs it; CloudFront is not available to this
+ * account yet). Aurora Serverless v2, S3 photos. Everything is removable.
  */
 export class BagcheckPocStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: BagcheckPocStackProps) {
@@ -88,7 +86,7 @@ export class BagcheckPocStack extends cdk.Stack {
     const apiPw = secret('ApiPassword', 'db-api');
     const readonlyPw = secret('ReadonlyPassword', 'db-readonly');
     const seedPw = secret('SeedPassword', 'seed-login');
-    // Routing key between CloudFront and the load balancer (not an authentication control).
+    // Routing key between API Gateway and the load balancer (not an authentication control).
     const originKey = secret('OriginKey', 'origin-key');
     const originKeyValue = originKey.secretValue.unsafeUnwrap();
     const signingKey = secretsmanager.Secret.fromSecretNameV2(
@@ -138,7 +136,8 @@ export class BagcheckPocStack extends cdk.Stack {
       credentials: rds.Credentials.fromGeneratedSecret('bagcheck_admin', {
         secretName: 'bagcheck-poc/db-admin',
         encryptionKey: key,
-        excludeCharacters: '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~ ',
+        // Keep '-' and '_' (URL-safe); AWS needs at least one punctuation character.
+        excludeCharacters: '!"#$%&\'()*+,./:;<=>?@[\\]^`{|}~ ',
       }),
       writer: rds.ClusterInstance.serverlessV2('Writer', { publiclyAccessible: false }),
       serverlessV2MinCapacity: 0,
@@ -156,8 +155,7 @@ export class BagcheckPocStack extends cdk.Stack {
     if (!adminSecret) throw new Error('Aurora admin secret missing');
 
     // ---- Photo bucket (SEC-04) -----------------------------------------------------------
-    // A fixed name (account + Region, resolved at deploy) so the CSP can name the bucket host
-    // without depending on the bucket, whose CORS rule depends on the CloudFront address.
+    // A fixed, predictable name (account + Region, resolved at deploy).
     const photoBucketName = `bagcheck-poc-photos-${this.account}-${this.region}`;
     const photos = new s3.Bucket(this, 'Photos', {
       bucketName: photoBucketName,
@@ -178,94 +176,34 @@ export class BagcheckPocStack extends cdk.Stack {
       autoDeleteObjects: true,
     });
 
-    // ---- Web app: private bucket behind CloudFront (OAC) --------------------------------
-    const web = new s3.Bucket(this, 'Web', {
-      encryption: s3.BucketEncryption.S3_MANAGED,
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-      enforceSSL: true,
-      removalPolicy: destroy,
-      autoDeleteObjects: true,
+    // ---- HTTPS entry: API Gateway HTTP API -> Happy Path load balancer --------------------
+    // POC exception (ADR-013): the load balancer has no TLS listener (no domain/certificate), so
+    // API Gateway reaches it over HTTP. Phones always use HTTPS to API Gateway.
+    const toAlb = (path: string) =>
+      new HttpUrlIntegration(`Alb${path ? 'Proxy' : 'Root'}`, `http://${hp.albDnsName}/${path}`, {
+        parameterMapping: new apigwv2.ParameterMapping().overwriteHeader(
+          ORIGIN_HEADER,
+          apigwv2.MappingValue.custom(originKeyValue),
+        ),
+      });
+    const httpApi = new apigwv2.HttpApi(this, 'Entry', {
+      apiName: 'bagcheck-poc',
+      description: 'BagCheck POC HTTPS entry (ADR-013)',
+      createDefaultStage: false,
     });
-
-    const photoOrigin = `https://${photoBucketName}.s3.${this.region}.amazonaws.com`;
-    const csp = [
-      "default-src 'self'",
-      "script-src 'self'",
-      "style-src 'self'",
-      `img-src 'self' data: blob: ${photoOrigin}`,
-      `connect-src 'self' ${photoOrigin}`,
-      "worker-src 'self' blob:",
-      "media-src 'self' blob:",
-      "manifest-src 'self'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'none'",
-    ].join('; ');
-    const headers = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
-      comment: 'BagCheck POC security headers (SEC-09)',
-      securityHeadersBehavior: {
-        contentSecurityPolicy: { contentSecurityPolicy: csp, override: true },
-        strictTransportSecurity: {
-          accessControlMaxAge: cdk.Duration.days(365),
-          includeSubdomains: true,
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-          override: true,
-        },
-      },
-      customHeadersBehavior: {
-        customHeaders: [
-          {
-            header: 'Permissions-Policy',
-            value: 'camera=(self), microphone=(), geolocation=()',
-            override: true,
-          },
-        ],
-      },
+    httpApi.addRoutes({ path: '/', methods: [apigwv2.HttpMethod.ANY], integration: toAlb('') });
+    httpApi.addRoutes({
+      path: '/{proxy+}',
+      methods: [apigwv2.HttpMethod.ANY],
+      integration: toAlb('{proxy}'),
     });
-    // SPA routing without error-page rewrites (those would turn API 404s into index.html).
-    const spaRewrite = new cloudfront.Function(this, 'SpaRewrite', {
-      runtime: cloudfront.FunctionRuntime.JS_2_0,
-      code: cloudfront.FunctionCode.fromInline(
-        "function handler(event) { var r = event.request; if (r.uri.indexOf('.') === -1) { r.uri = '/index.html'; } return r; }",
-      ),
+    // Rate limit at the edge in place of the WAF rule (SEC-08 exception, ADR-013).
+    httpApi.addStage('Stage', {
+      stageName: '$default',
+      autoDeploy: true,
+      throttle: { rateLimit: 50, burstLimit: 100 },
     });
-    const distribution = new cloudfront.Distribution(this, 'Cdn', {
-      comment: 'BagCheck POC',
-      defaultRootObject: 'index.html',
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_200, // includes Asia-Pacific edges
-      defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(web),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
-        responseHeadersPolicy: headers,
-        functionAssociations: [
-          { function: spaRewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
-        ],
-      },
-      additionalBehaviors: {
-        // Same origin as the web app: no CORS for the API, first-party refresh cookie.
-        '/api/*': {
-          // POC exception (ADR-013): the load balancer has no TLS listener (no domain/cert),
-          // so CloudFront reaches it over HTTP. Viewers always use HTTPS.
-          origin: new origins.HttpOrigin(hp.albDnsName, {
-            protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
-            customHeaders: { [ORIGIN_HEADER]: originKeyValue },
-          }),
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
-          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
-          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          responseHeadersPolicy: headers,
-        },
-      },
-    });
-    const appOrigin = `https://${distribution.distributionDomainName}`;
+    const appOrigin = `https://${httpApi.apiId}.execute-api.${this.region}.amazonaws.com`;
 
     // Browser uploads go straight to S3 on presigned URLs (SEC-05), from the app origin only.
     photos.addCorsRule({
@@ -275,27 +213,6 @@ export class BagcheckPocStack extends cdk.Stack {
       exposedHeaders: ['ETag'],
       maxAge: 3000,
     });
-
-    if (props.webSource) {
-      // Hashed files: cache for a year. Everything else (index.html, service worker): no-cache.
-      new s3deploy.BucketDeployment(this, 'WebAssets', {
-        sources: [props.webSource],
-        destinationBucket: web,
-        exclude: ['*'],
-        include: ['assets/*'],
-        cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
-        prune: false,
-      });
-      new s3deploy.BucketDeployment(this, 'WebShell', {
-        sources: [props.webSource],
-        destinationBucket: web,
-        exclude: ['assets/*'],
-        cacheControl: [s3deploy.CacheControl.fromString('no-cache')],
-        prune: false,
-        distribution,
-        distributionPaths: ['/*'],
-      });
-    }
 
     // ---- API on Fargate (Happy Path cluster) ---------------------------------------------
     const logGroup = new logs.LogGroup(this, 'Logs', {
@@ -331,6 +248,8 @@ export class BagcheckPocStack extends cdk.Stack {
         S3_PHOTO_BUCKET: photos.bucketName,
         S3_SSE_KMS_KEY_ID: key.keyArn,
         AWS_REGION: this.region,
+        // The container also serves the web app and its security headers (no CDN, ADR-013).
+        WEB_DIST_DIR: '/app/apps/web/dist',
       },
       secrets: {
         DB_API_PASSWORD: ecs.Secret.fromSecretsManager(apiPw),
@@ -371,10 +290,9 @@ export class BagcheckPocStack extends cdk.Stack {
     new elbv2.ApplicationListenerRule(this, 'ApiRule', {
       listener: hp.listener,
       priority: s.listenerRulePriority,
-      conditions: [
-        elbv2.ListenerCondition.httpHeader(ORIGIN_HEADER, [originKeyValue]),
-        elbv2.ListenerCondition.pathPatterns(['/api/*']),
-      ],
+      // Only requests from the BagCheck API Gateway carry this header; Happy Path's own
+      // traffic never matches, so its routing is unchanged.
+      conditions: [elbv2.ListenerCondition.httpHeader(ORIGIN_HEADER, [originKeyValue])],
       action: elbv2.ListenerAction.forward([targetGroup]),
     });
 
@@ -402,7 +320,6 @@ export class BagcheckPocStack extends cdk.Stack {
     // ---- Outputs used by tools/poc-deploy.mjs --------------------------------------------
     const out = (oid: string, value: string) => new cdk.CfnOutput(this, oid, { value });
     out('Url', appOrigin);
-    out('DistributionId', distribution.distributionId);
     out('ClusterName', hp.cluster.clusterName);
     out('ServiceName', service.serviceName);
     out('SetupTaskDefinitionArn', setupTask.taskDefinitionArn);

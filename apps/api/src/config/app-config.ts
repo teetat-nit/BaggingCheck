@@ -17,6 +17,8 @@ export interface AppConfig {
   dbSslMode: DbSslMode;
   dbSslCaPath: string | undefined;
   healthDbCheck: boolean;
+  /** Built web app to serve from the API (POC without a CDN, ADR-013). Unset = API only. */
+  webDistDir?: string | undefined;
   auth: AuthConfig;
   storage: StorageConfig;
 }
@@ -287,6 +289,7 @@ export const loadConfig = (env: Env = process.env): AppConfig => {
     dbSslMode,
     dbSslCaPath: env.DB_SSL_CA_PATH || undefined,
     healthDbCheck,
+    webDistDir: env.WEB_DIST_DIR || undefined,
     auth: loadAuthConfig(env, nodeEnv, problems),
     storage: loadStorageConfig(env, nodeEnv, problems),
   };

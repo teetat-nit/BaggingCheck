@@ -15,8 +15,12 @@ ENV CI=true \
 # emulator image: tools/aws-emulator/certs/*.pem (git-ignored, filled by tools/stack.mjs from
 # EXTRA_CA_CERT_FILE). Used only while downloading packages; TLS verification stays on.
 COPY tools/aws-emulator/certs/ /tmp/extra-ca/
+# openssl: Prisma's migration engine needs it to detect the OpenSSL version (libssl3).
 RUN cat /tmp/extra-ca/*.pem > /etc/extra-ca.pem 2>/dev/null || true \
     && rm -rf /tmp/extra-ca \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/* \
     && corepack enable \
     && mkdir /app /opt/corepack && chown node:node /app /opt/corepack
 
@@ -43,9 +47,15 @@ RUN --mount=type=cache,target=/home/node/.pnpm-store,uid=1000,gid=1000 \
     && pnpm --filter @bagcheck/api build
 
 FROM local AS aws
+# The POC API also serves the web app (no CDN yet, ADR-013): build it into the image.
+RUN pnpm --filter @bagcheck/web build
 # RDS CA bundle, so the API and setup task verify Aurora's certificate (SEC-06, verify-full).
-RUN if [ -s /etc/extra-ca.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/extra-ca.pem; fi     && node -e "fetch('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem').then(async (r) => { if (!r.ok) throw new Error('RDS CA bundle: HTTP ' + r.status); require('node:fs').writeFileSync('/app/rds-ca.pem', await r.text()); })"
-ENV NODE_ENV=production     DB_SSL_MODE=verify-full     DB_SSL_CA_PATH=/app/rds-ca.pem
+RUN if [ -s /etc/extra-ca.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/extra-ca.pem; fi \
+    && node -e "fetch('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem').then(async (r) => { if (!r.ok) throw new Error('RDS CA bundle: HTTP ' + r.status); require('node:fs').writeFileSync('/app/rds-ca.pem', await r.text()); })"
+ENV NODE_ENV=production \
+    DB_SSL_MODE=verify-full \
+    DB_SSL_CA_PATH=/app/rds-ca.pem \
+    WEB_DIST_DIR=/app/apps/web/dist
 WORKDIR /app/apps/api
 ENTRYPOINT ["sh", "/app/infra/docker/entrypoint.sh"]
 CMD ["node", "dist/src/main.js"]

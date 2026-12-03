@@ -206,7 +206,8 @@ const smoke = async (url) => {
 const deploy = async () => {
   const account = identity();
   console.log(`AWS account …${String(account).slice(-4)}, Region ${REGION}`);
-  const hp = happyPath();
+  // cdk loads the app for every command (bootstrap too), so it always needs these values.
+  const ctx = Object.entries(happyPath()).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
   ensureSigningKey();
 
   if (!aws(['cloudformation', 'describe-stacks', '--stack-name', TOOLKIT], { allowFail: true })) {
@@ -218,16 +219,24 @@ const deploy = async () => {
       QUALIFIER,
       '--toolkit-stack-name',
       TOOLKIT,
+      ...ctx,
     ]);
   }
 
-  step('Building the web app');
-  run('pnpm', ['--filter', '@bagcheck/contracts', 'build']);
-  run('pnpm', ['--filter', '@bagcheck/web', 'build']);
+  // The image builds the web app and API itself; only the optional office CA is copied in.
   prepareCerts();
 
+  // A failed first create leaves an empty stack that CloudFormation cannot update: remove it.
+  const prev = aws(['cloudformation', 'describe-stacks', '--stack-name', STACK], {
+    allowFail: true,
+  });
+  if (prev?.Stacks?.[0]?.StackStatus === 'ROLLBACK_COMPLETE') {
+    step(`Removing the empty ${STACK} left by a failed first deploy`);
+    aws(['cloudformation', 'delete-stack', '--stack-name', STACK]);
+    aws(['cloudformation', 'wait', 'stack-delete-complete', '--stack-name', STACK]);
+  }
+
   step(`Deploying ${STACK} (the API image builds locally the first time: several minutes)`);
-  const ctx = Object.entries(hp).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
   cdk(['deploy', STACK, ...ctx, '--require-approval', yes ? 'never' : 'broadening']);
 
   const o = outputs();

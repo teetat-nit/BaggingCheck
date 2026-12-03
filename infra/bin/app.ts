@@ -4,7 +4,6 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
-import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import { BagcheckPocStack, type PocSettings } from '../lib/bagcheck-poc-stack.js';
 
 /**
@@ -58,7 +57,6 @@ const stack = new BagcheckPocStack(app, 'Bagcheck-Poc', {
     target: 'aws',
     platform: Platform.LINUX_AMD64,
   }),
-  webSource: s3deploy.Source.asset(`${repoRoot}apps/web/dist`),
 });
 
 for (const [k, v] of Object.entries({ app: 'bagcheck', env: 'poc', project: 'happy-path' })) {
