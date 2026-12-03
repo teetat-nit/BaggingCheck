@@ -10,7 +10,7 @@ ENV CI=true \
     COREPACK_HOME=/opt/corepack
 
 # Optional extra root CA(s) for a TLS-inspecting office proxy (e.g. Zscaler), shared with the
-# emulator image: tools/aws-emulator/certs/*.pem (git-ignored, filled by tools/stack.sh from
+# emulator image: tools/aws-emulator/certs/*.pem (git-ignored, filled by tools/stack.mjs from
 # EXTRA_CA_CERT_FILE). Used only while downloading packages; TLS verification stays on.
 COPY tools/aws-emulator/certs/ /tmp/extra-ca/
 RUN cat /tmp/extra-ca/*.pem > /etc/extra-ca.pem 2>/dev/null || true \

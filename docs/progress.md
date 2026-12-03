@@ -142,7 +142,7 @@ local per ADR-009).
 
 ## Local full stack in Docker (dev tooling, between M4 and M5)
 
-- `pnpm stack:up` (`tools/stack.sh`, `docker-compose.yml` profile `full`, root `Dockerfile`):
+- `pnpm stack:up` (`tools/stack.mjs`, `docker-compose.yml` profile `full`, root `Dockerfile`):
   one build + one run for PostgreSQL, AWS Emulator, DB + bucket setup, API and web. The API, web
   and setup share the emulator's network namespace, so `https://127.0.0.1:9297`, its TLS
   certificate and the localhost-only endpoint checks work unchanged. Ports 127.0.0.1 only;

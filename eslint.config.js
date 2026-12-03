@@ -25,7 +25,7 @@ export default [
   ...nodeScriptConfig(['**/*.mjs', '**/*.js']),
   {
     // CLI scripts print progress to stdout; app code must use the structured logger.
-    files: ['apps/api/prisma/seed.ts', 'apps/api/scripts/**', 'apps/web/scripts/**'],
+    files: ['apps/api/prisma/seed.ts', 'apps/api/scripts/**', 'apps/web/scripts/**', 'tools/**'],
     rules: { 'no-console': 'off' },
   },
 ];
