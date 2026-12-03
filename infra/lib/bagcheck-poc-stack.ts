@@ -133,6 +133,8 @@ export class BagcheckPocStack extends cdk.Stack {
         version: rds.PostgresEngineVersion.of(s.postgresVersion, majorVersion),
       }),
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
+      // Pinned so the setup task knows which root CA to give Prisma (see DB_SSL_CA_SUBJECT).
+      caCertificate: rds.CaCertificate.RDS_CA_RSA2048_G1,
       credentials: rds.Credentials.fromGeneratedSecret('bagcheck_admin', {
         secretName: 'bagcheck-poc/db-admin',
         encryptionKey: key,
@@ -308,7 +310,12 @@ export class BagcheckPocStack extends cdk.Stack {
       image: props.apiImage,
       command: ['sh', '/app/infra/docker/setup.sh'],
       logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'setup', logGroup }),
-      environment: { DB_HOST: dbHost },
+      environment: {
+        DB_HOST: dbHost,
+        // Prisma's migration engine reads only the first certificate of a CA file, so the
+        // entrypoint gives it just this root from the RDS bundle (verification stays strict).
+        DB_SSL_CA_SUBJECT: `Amazon RDS ${this.region} Root CA RSA2048 G1`,
+      },
       secrets: {
         DB_ADMIN_USER: ecs.Secret.fromSecretsManager(adminSecret, 'username'),
         DB_ADMIN_PASSWORD: ecs.Secret.fromSecretsManager(adminSecret, 'password'),
