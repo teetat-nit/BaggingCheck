@@ -44,8 +44,9 @@ How the gaps are covered:
 - **q1, q2, q6** are asserted directly by `apps/api/test/integration/s3-emulator.int.test.ts`
   (also q3 and q4). They pass on the emulator; if a future emulator build breaks them, CI fails.
 - **q5 (CORS)** affects only the browser uploading straight to the emulator during local
-  development of the PWA (M4). Plan for M4: route those uploads through the Vite dev-server
-  proxy (same origin, no CORS). Real AWS S3 CORS is configured and tested in M6.
+  development of the PWA. Done in M4: those uploads go through the Vite dev-server proxy
+  (same origin, no CORS; [ADR-012](012-operator-app-delivery.md)), proven by the Playwright
+  happy path. Real AWS S3 CORS is configured and tested in M6.
 
 ## Consequences
 

@@ -11,11 +11,13 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type {
-  AppRole,
-  PresignPhotoResponse,
-  RecordResponse,
-  SaveVersionResponse,
+import {
+  type AppRole,
+  type PresignPhotoResponse,
+  RECENT_SAVES_LIMIT,
+  type RecentSavesResponse,
+  type RecordResponse,
+  type SaveVersionResponse,
 } from '@bagcheck/contracts';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -464,5 +466,40 @@ describe('presign rate limit (30 per user per minute)', () => {
     }
     const r = await presign(auth, `${fx.sb.code}-RL-9999`, fx.sb.id, jpeg(64)).expect(429);
     expect(codeOf(r)).toBe('RATE_LIMITED');
+  });
+});
+
+describe('GET /me/recent (success screen)', () => {
+  it('lists my own saves newest first, capped at 20, and nobody else’s', async () => {
+    const lotNo = `${fx.sb.code}-RC-${randomUUID().slice(0, 4).toUpperCase()}`;
+    const photoId = await addPhoto(sbOp, lotNo, fx.sb.id);
+    await save(sbOp, lotNo, { areaId: fx.sb.id, expectedVersion: 0, photoIds: [photoId] }).expect(
+      201,
+    );
+
+    const mine = (
+      await request(server).get('/api/v1/me/recent').set('Authorization', sbOp).expect(200)
+    ).body as RecentSavesResponse;
+    expect(mine.saves[0]).toMatchObject({
+      lotNo,
+      versionNo: 1,
+      areaCode: fx.sb.code,
+      photoCount: 1,
+    });
+    expect(mine.saves.length).toBeLessThanOrEqual(RECENT_SAVES_LIMIT);
+    const times = mine.saves.map((s) => Date.parse(s.createdAt));
+    expect([...times].sort((a, b) => b - a)).toEqual(times);
+
+    const theirs = (
+      await request(server).get('/api/v1/me/recent').set('Authorization', grOp).expect(200)
+    ).body as RecentSavesResponse;
+    expect(theirs.saves.map((s) => s.lotNo)).not.toContain(lotNo);
+    expect(theirs.saves.every((s) => s.areaCode === fx.gr.code)).toBe(true);
+  });
+
+  it('is for Operators only', async () => {
+    const sup = await bearer(fx.users.sbSupervisor, ['Supervisor']);
+    await request(server).get('/api/v1/me/recent').set('Authorization', sup).expect(403);
+    await request(server).get('/api/v1/me/recent').expect(401);
   });
 });

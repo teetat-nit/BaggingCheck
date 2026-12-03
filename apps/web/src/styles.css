@@ -167,3 +167,457 @@ h1 {
   font-size: 1.4rem;
   margin: 0;
 }
+
+h2 {
+  font-size: 1.1rem;
+  margin: 8px 0 0;
+}
+
+.center {
+  text-align: center;
+  align-items: center;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.btn-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Links styled as buttons (same 56 px target). */
+.btn-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card {
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #d5dbe1;
+  border-radius: var(--radius);
+}
+
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Top-bar Area chip (prototype): code badge, name, "change". */
+.area-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 14rem;
+  padding: 0 12px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.area-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.area-chip-change {
+  text-decoration: underline;
+}
+
+.area-code {
+  padding: 2px 6px;
+  font-weight: 700;
+  color: #16202b;
+  background: #f2a66b;
+  border-radius: 6px;
+}
+
+.area-code-lg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  color: #ffffff;
+  background: #16202b;
+  border-radius: 12px;
+}
+
+.area-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #d5dbe1;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.area-row-current {
+  border: 2px solid var(--brand);
+}
+
+.area-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.area-row-cta {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.lot-no {
+  font-size: 1.6rem;
+  letter-spacing: 0.02em;
+}
+
+.badge {
+  padding: 2px 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--brand);
+  background: #e8f0f8;
+  border-radius: 999px;
+}
+
+.recent li + li {
+  border-top: 1px solid #e4e8ec;
+}
+
+.recent-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.banner {
+  border-radius: var(--radius);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.banner-info {
+  font-weight: 400;
+  color: #334155;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+}
+
+.banner-info strong {
+  color: #1e3a8a;
+}
+
+/* Prototype "Blocked": orange warning. */
+.blocked {
+  padding: 16px;
+  color: #431407;
+  background: #fff7ed;
+  border: 2px solid #fb923c;
+  border-radius: var(--radius);
+}
+
+.blocked-title {
+  font-size: 1.2rem;
+  color: #7c2d12;
+}
+
+.rule-note {
+  margin: 0;
+  padding: 10px 12px;
+  color: #52606d;
+  background: #f3f4f6;
+  border-radius: 10px;
+}
+
+/* Photos: 3 per row on a phone, square tiles (prototype). */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.photo {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #b8c4ce;
+  border-radius: 10px;
+}
+
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo.failed {
+  outline: 3px solid var(--error);
+}
+
+.photo progress {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  width: calc(100% - 12px);
+  height: 10px;
+}
+
+.tag-new {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #1e7a4c;
+  border-radius: 6px;
+}
+
+.photo-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.55);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.photo-failed {
+  position: absolute;
+  inset: auto 4px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 8px;
+}
+
+.photo-action {
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--brand);
+  background: #ffffff;
+  border: 2px solid var(--brand);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.photo-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  aspect-ratio: 1;
+  font: inherit;
+  font-weight: 700;
+  color: var(--brand);
+  background: #ffffff;
+  border: 2px dashed var(--brand);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.photo-add span {
+  font-size: 1.6rem;
+}
+
+.photo-add:disabled {
+  opacity: 0.45;
+}
+
+.textarea {
+  min-height: 88px;
+  padding: 12px 16px;
+}
+
+/* Full-screen camera / scanner. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #ffffff;
+  overflow: auto;
+}
+
+.sheet .muted {
+  text-align: center;
+}
+
+.sheet-dark {
+  overflow: hidden;
+  color: #ffffff;
+  background: #16202b;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #c7d0d9;
+}
+
+.viewfinder {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 240px;
+  overflow: hidden;
+  background: #2a3440;
+  border-radius: 16px;
+}
+
+/* Absolutely placed so the camera's native resolution never widens the layout. */
+.viewfinder .camera-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.camera-overlay {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 10px;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 8px;
+}
+
+.error-on-dark {
+  margin: 0;
+  padding: 0 16px;
+  font-weight: 600;
+  text-align: center;
+  color: #fecaca;
+}
+
+.camera-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.btn-ghost-dark {
+  width: 96px;
+  color: #ffffff;
+  background: transparent;
+}
+
+.camera-controls-spacer {
+  width: 96px;
+}
+
+.shutter {
+  width: 76px;
+  height: 76px;
+  background: #ffffff;
+  border: 6px solid #9aa5b1;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.shutter:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Prototype "Saved": green check. */
+.saved-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 88px;
+  height: 88px;
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #1e7a4c;
+  border-radius: 44px;
+}
+
+/* Phones (spec section 6, 390–412 px wide): the top bar wraps instead of widening the page. */
+.topbar {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 16px;
+}
+
+.topbar-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 12px;
+}
+
+@media (max-width: 480px) {
+  .topbar-user {
+    display: none;
+  }
+}

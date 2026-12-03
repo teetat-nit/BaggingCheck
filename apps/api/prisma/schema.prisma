@@ -224,6 +224,7 @@ model Version {
   // Serves both "version n of a record" and "latest first" (B-tree scans backwards),
   // so no separate (record_id, version_no desc) index is needed.
   @@unique([recordId, versionNo])
+  @@index([createdBy, createdAt(sort: Desc)])
   @@map("version")
 }
 

@@ -17,6 +17,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:generate": "prisma generate",
+    "s3:setup": "tsx --env-file-if-exists=.env scripts/s3-setup.ts",
     "user:create": "tsx scripts/create-local-user.ts",
     "auth:keygen": "node scripts/generate-signing-key.mjs",
     "openapi:update": "node scripts/openapi-update.mjs"

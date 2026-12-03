@@ -1,0 +1,10 @@
+{
+  "extends": "@bagcheck/config/tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    // page.evaluate() callbacks run in the browser.
+    "lib": ["es2024", "dom"]
+  },
+  "include": ["tests", "playwright.config.ts"]
+}

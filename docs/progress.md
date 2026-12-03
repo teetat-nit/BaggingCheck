@@ -103,8 +103,42 @@ paid licence for company use).
 - Bugs caught by the new tests before CI: `pg_advisory_xact_lock` returns `void`, which Prisma
   cannot read (idempotency returned 500); Vitest picked the AWS SDK's bundler-only build.
 
-## Next: M4 — Operator app (BC-19, BC-21, BC-22, BC-24, BC-25, BC-71)
+## M4 — Operator app (BC-19, BC-21, BC-22, BC-24, BC-25, BC-71) — code complete, awaiting CI
 
-Area picker, scan + manual entry, camera, compress + upload with progress/retry, draft summary,
-409 UX, success screen; Playwright happy path. Local browser uploads to the emulator go through
-the Vite proxy (ADR-011 q5).
+Decision: [ADR-012](adr/012-operator-app-delivery.md) (API types from `@bagcheck/contracts`; E2E
+in PR CI on the local stack until Dev exists; dev uploads through the Vite proxy; sign-in stays
+local per ADR-009).
+
+| M4 acceptance item        | Where                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Login                     | Local sign-in (ADR-009); MSAL client plugs in later as a `RedirectAuthClient` once Entra (D7) is ready                         |
+| Area picker               | `area/useWorkArea.ts` + `AreaPicker`: Operator Areas from `GET /areas`, auto-pick when one, remembered per user (localStorage) |
+| Scan + manual entry       | `scan/Scanner.tsx` (ZXing QR + PDF417, 10 fps, vibrate + beep, lazy chunk); manual field with the shared Lot No. rule          |
+| Camera                    | `photos/CameraSheet.tsx`: rear camera via getUserMedia, stream released on close; phone-camera fallback                        |
+| Compress + upload         | 1600 px / JPEG 0.8 (EXIF dropped, capture time kept), SHA-256 in a Web Worker, presign → PUT (XHR progress) → confirm          |
+| Progress / retry / cancel | 3 parallel uploads, 3 tries with backoff, re-presign on expiry, per-photo retry and cancel                                     |
+| Draft summary             | `lot/draft.ts`: added / removed / total vs Area min–max, reason on update; Save disabled when nothing changed or a rule fails  |
+| 409 UX                    | "updated by {name} at {time}", Reload keeps the new photos; save retries reuse the `Idempotency-Key`                           |
+| Success screen            | `/saved/:lotNo/:version`: Scan next Lot, my recent saves (new `GET /me/recent` + index migration)                              |
+| Playwright happy path     | `e2e/tests/operator.spec.ts`; CI job `e2e`                                                                                     |
+| No photo caching (PDPA)   | memory only, object URLs revoked on leave; E2E asserts no photo/API entries in Cache Storage                                   |
+
+- **Screens follow the clickable prototype** (`docs/BagCheck MVP v1 – Prototype.html`, walkthrough
+  of 2026-12-03): top-bar Area chip, Area picker with minimum photos, Home "บันทึกรูปประกอบ Lot",
+  orange block screen for a Lot of another Area, Lot card + banners, photo grid with "ใหม่" tags,
+  Save label "บันทึก vN / ต้องมีอย่างน้อย N รูป / ยังไม่มีการเปลี่ยนแปลง", in-app camera only (one
+  shot, overlay with Lot / Area / time / photographer), Saved vN screen. Added beyond the
+  prototype (it does not draw them): reason field, upload progress/retry, 409 message.
+- Found by the Playwright run at phone width: the top bar made pages 574 px wide on a 412 px
+  screen (camera shutter unreachable). Fixed; E2E now fails if any screen scrolls sideways.
+- Verified locally 2026-12-04 (Docker Desktop): Playwright happy path green on API + PostgreSQL 16
+  - AWS Emulator (browser PUT through the Vite proxy, SigV4 + SHA-256 checked by the emulator);
+    76 integration tests, 104 API unit tests, 47 web tests (88% lines); initial JS 121.7 KB gzip
+    (ZXing is a 125 KB lazy chunk).
+- Still to do by hand before UAT: camera and scanner on real phones (iOS 16+ Safari, Android 10+
+  Chrome; spike BC-03), which needs HTTPS (Dev, M6). Lot No. pattern is still the placeholder (D1).
+
+## Next: M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67)
+
+Search by Lot, gallery, history, version picker, zip download, Admin Area CRUD + rules + user
+assignment + audit view.
