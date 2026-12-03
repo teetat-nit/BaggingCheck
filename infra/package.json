@@ -1,0 +1,24 @@
+{
+  "name": "@bagcheck/infra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AWS CDK app. POC: BagCheck on the Happy Path network, cluster and load balancer (docs/backlog/poc-aws-deploy-backlog.md).",
+  "scripts": {
+    "cdk": "cdk",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.277.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@bagcheck/config": "workspace:*",
+    "@types/node": "24.19.4",
+    "aws-cdk": "2.1148.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

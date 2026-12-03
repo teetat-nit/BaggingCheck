@@ -15,7 +15,9 @@ name: bagcheck
 
 x-app: &app
   profiles: [full]
-  build: .
+  build:
+    context: .
+    target: local
   image: bagcheck-local-app
   network_mode: service:emulator
   # The emulator writes this run's credentials, config and CA here; read-only for the app.

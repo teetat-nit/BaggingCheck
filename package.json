@@ -28,6 +28,10 @@
     "stack:up": "node tools/stack.mjs up",
     "stack:down": "node tools/stack.mjs down",
     "stack:logs": "node tools/stack.mjs logs",
+    "poc:deploy": "node tools/poc-deploy.mjs deploy",
+    "poc:diff": "node tools/poc-deploy.mjs diff",
+    "poc:setup": "node tools/poc-deploy.mjs setup",
+    "poc:destroy": "node tools/poc-deploy.mjs destroy",
     "emulator:up": "bash tools/aws-emulator/emulator.sh up",
     "emulator:down": "bash tools/aws-emulator/emulator.sh down",
     "openapi:update": "pnpm --filter @bagcheck/api openapi:update"

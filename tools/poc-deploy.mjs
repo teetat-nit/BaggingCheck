@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+// BagCheck POC on AWS, on the Happy Path network, cluster and load balancer (ADR-013,
+// docs/backlog/poc-aws-deploy-backlog.md). Uses the AWS CLI credentials of the current shell.
+//   pnpm poc:deploy                 # build, deploy, DB setup, smoke test (asks before IAM changes)
+//   pnpm poc:deploy -- --yes        # same, without CDK's approval prompt
+//   pnpm poc:diff                   # read-only preview of what a deploy would change
+//   pnpm poc:setup                  # re-run only the DB setup task
+//   pnpm poc:destroy                # remove the BagCheck POC stack (Happy Path is untouched)
+// Behind Zscaler: set EXTRA_CA_CERT_FILE first (see README), as for pnpm stack:up.
+// Nothing account-specific is written to the repo: IDs are read from AWS on every run.
+import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const REGION = process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? 'ap-southeast-2';
+const STACK = 'Bagcheck-Poc';
+const HAPPY_PATH_STACK = 'happy-path-dev';
+const TOOLKIT = 'CDKToolkit-bagcheck-poc';
+const QUALIFIER = 'bcpoc';
+const SIGNING_KEY_SECRET = 'bagcheck-poc/auth-signing-key';
+const args = process.argv.slice(2);
+const yes = args.includes('--yes');
+
+const fail = (msg) => {
+  console.error(`\n✗ ${msg}`);
+  process.exit(1);
+};
+const step = (msg) => console.log(`\n▶ ${msg}`);
+
+/** Runs a command with live output (shell for pnpm/npx .cmd shims on Windows). */
+const run = (cmd, cmdArgs, opts = {}) => {
+  const r = spawnSync(cmd, cmdArgs, { stdio: 'inherit', shell: true, cwd: root, ...opts });
+  if (r.status !== 0)
+    fail(`${cmd} ${cmdArgs[0] ?? ''} failed (exit ${r.status ?? r.error?.message})`);
+};
+
+/** AWS CLI call returning parsed JSON (or null when allowed to fail). */
+const aws = (cmdArgs, { allowFail = false } = {}) => {
+  const r = spawnSync('aws', [...cmdArgs, '--region', REGION, '--output', 'json'], {
+    encoding: 'utf8',
+  });
+  if (r.status !== 0) {
+    if (allowFail) return null;
+    fail(`aws ${cmdArgs.slice(0, 2).join(' ')}: ${(r.stderr || r.error?.message || '').trim()}`);
+  }
+  return r.stdout.trim() ? JSON.parse(r.stdout) : {};
+};
+
+const identity = () => {
+  const id = aws(['sts', 'get-caller-identity'], { allowFail: true });
+  if (!id) fail('Not signed in to AWS. Run `aws login` first.');
+  return id.Account;
+};
+
+/** Happy Path resources, read from its CloudFormation stack (never modified). */
+const happyPath = () => {
+  const res = aws(['cloudformation', 'describe-stack-resources', '--stack-name', HAPPY_PATH_STACK]);
+  const pick = (type) => {
+    const r = res.StackResources.find((x) => x.ResourceType === type);
+    if (!r) fail(`${HAPPY_PATH_STACK} has no ${type}`);
+    return r.PhysicalResourceId;
+  };
+  const lbArn = pick('AWS::ElasticLoadBalancingV2::LoadBalancer');
+  const lb = aws(['elbv2', 'describe-load-balancers', '--load-balancer-arns', lbArn])
+    .LoadBalancers[0];
+  const listeners = aws(['elbv2', 'describe-listeners', '--load-balancer-arn', lbArn]).Listeners;
+  const http = listeners.find((l) => l.Port === 80);
+  if (!http) fail('Happy Path load balancer has no port 80 listener');
+  return {
+    'hp:vpcId': pick('AWS::EC2::VPC'),
+    'hp:clusterName': pick('AWS::ECS::Cluster'),
+    'hp:listenerArn': http.ListenerArn,
+    'hp:albDnsName': lb.DNSName,
+    'hp:albSecurityGroupId': lb.SecurityGroups[0],
+  };
+};
+
+/** The ES256 sign-in key (ADR-009) lives only in Secrets Manager; created once. */
+const ensureSigningKey = () => {
+  if (
+    aws(['secretsmanager', 'describe-secret', '--secret-id', SIGNING_KEY_SECRET], {
+      allowFail: true,
+    })
+  )
+    return;
+  step('Creating the sign-in signing key secret (once)');
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const dir = mkdtempSync(join(tmpdir(), 'bagcheck-'));
+  const file = join(dir, 'key.pem');
+  try {
+    writeFileSync(file, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+    aws([
+      'secretsmanager',
+      'create-secret',
+      '--name',
+      SIGNING_KEY_SECRET,
+      '--description',
+      'BagCheck POC: ES256 key that signs local access tokens',
+      '--secret-string',
+      `file://${file}`,
+      '--tags',
+      'Key=app,Value=bagcheck',
+      'Key=env,Value=poc',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const prepareCerts = () => {
+  const certs = join(root, 'tools', 'aws-emulator', 'certs');
+  for (const f of readdirSync(certs)) if (f.endsWith('.pem')) rmSync(join(certs, f));
+  const extra = process.env.EXTRA_CA_CERT_FILE;
+  if (!extra) return;
+  if (!existsSync(extra)) fail(`EXTRA_CA_CERT_FILE not found: ${extra}`);
+  copyFileSync(extra, join(certs, 'extra-ca.pem'));
+};
+
+const cdk = (cdkArgs) =>
+  run('pnpm', ['--filter', '@bagcheck/infra', 'exec', 'cdk', ...cdkArgs], {
+    env: { ...process.env, AWS_REGION: REGION, CDK_DEFAULT_REGION: REGION },
+  });
+
+const outputs = () => {
+  const s = aws(['cloudformation', 'describe-stacks', '--stack-name', STACK]).Stacks[0];
+  return Object.fromEntries((s.Outputs ?? []).map((o) => [o.OutputKey, o.OutputValue]));
+};
+
+const runSetup = (o) => {
+  step('Running the DB setup task (bootstrap, migrations, synthetic seed)');
+  const net = `awsvpcConfiguration={subnets=[${o.PrivateSubnetIds}],securityGroups=[${o.AppSecurityGroupId}],assignPublicIp=DISABLED}`;
+  const started = aws([
+    'ecs',
+    'run-task',
+    '--cluster',
+    o.ClusterName,
+    '--task-definition',
+    o.SetupTaskDefinitionArn,
+    '--launch-type',
+    'FARGATE',
+    '--network-configuration',
+    net,
+  ]);
+  const taskArn = started.tasks?.[0]?.taskArn;
+  if (!taskArn) fail(`setup task did not start: ${JSON.stringify(started.failures)}`);
+  console.log('  waiting for it to finish (the database may need ~15 s to resume)…');
+  const w = spawnSync(
+    'aws',
+    [
+      'ecs',
+      'wait',
+      'tasks-stopped',
+      '--cluster',
+      o.ClusterName,
+      '--tasks',
+      taskArn,
+      '--region',
+      REGION,
+    ],
+    { stdio: 'inherit' },
+  );
+  if (w.status !== 0) fail('waiting for the setup task failed');
+  const task = aws(['ecs', 'describe-tasks', '--cluster', o.ClusterName, '--tasks', taskArn])
+    .tasks[0];
+  const exit = task.containers?.[0]?.exitCode;
+  const id = taskArn.split('/').pop();
+  spawnSync(
+    'aws',
+    [
+      'logs',
+      'get-log-events',
+      '--log-group-name',
+      o.LogGroupName,
+      '--log-stream-name',
+      `setup/setup/${id}`,
+      '--region',
+      REGION,
+      '--query',
+      'events[].message',
+      '--output',
+      'text',
+    ],
+    { stdio: 'inherit' },
+  );
+  if (exit !== 0) fail(`setup task failed (exit ${exit}, ${task.stoppedReason ?? ''})`);
+};
+
+const smoke = async (url) => {
+  step(`Smoke test ${url}`);
+  for (const path of ['/api/v1/health', '/', '/lot/SB-2026-0001']) {
+    let ok = false;
+    for (let i = 0; i < 20 && !ok; i++) {
+      const r = await fetch(url + path).catch(() => null);
+      ok = r?.ok ?? false;
+      if (!ok) await new Promise((res) => setTimeout(res, 6000));
+    }
+    console.log(`  ${ok ? '✓' : '✗'} ${path}`);
+    if (!ok) fail(`smoke test failed on ${path}`);
+  }
+};
+
+const deploy = async () => {
+  const account = identity();
+  console.log(`AWS account …${String(account).slice(-4)}, Region ${REGION}`);
+  const hp = happyPath();
+  ensureSigningKey();
+
+  if (!aws(['cloudformation', 'describe-stacks', '--stack-name', TOOLKIT], { allowFail: true })) {
+    step(`CDK bootstrap (own qualifier "${QUALIFIER}"; Happy Path's bootstrap is not touched)`);
+    cdk([
+      'bootstrap',
+      `aws://${account}/${REGION}`,
+      '--qualifier',
+      QUALIFIER,
+      '--toolkit-stack-name',
+      TOOLKIT,
+    ]);
+  }
+
+  step('Building the web app');
+  run('pnpm', ['--filter', '@bagcheck/contracts', 'build']);
+  run('pnpm', ['--filter', '@bagcheck/web', 'build']);
+  prepareCerts();
+
+  step(`Deploying ${STACK} (the API image builds locally the first time: several minutes)`);
+  const ctx = Object.entries(hp).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
+  cdk(['deploy', STACK, ...ctx, '--require-approval', yes ? 'never' : 'broadening']);
+
+  const o = outputs();
+  runSetup(o);
+  await smoke(o.Url);
+  console.log(`\n✓ BagCheck POC is up: ${o.Url}`);
+  console.log('  Sign in as sb.operator. Password (synthetic seed users):');
+  console.log(
+    `  aws secretsmanager get-secret-value --secret-id ${o.SeedPasswordSecretArn} --query SecretString --output text --region ${REGION}`,
+  );
+};
+
+const commands = {
+  deploy,
+  // Read-only preview of what a deploy would create or change.
+  diff: () => {
+    identity();
+    const ctx = Object.entries(happyPath()).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
+    cdk(['diff', STACK, ...ctx, '--no-change-set']);
+  },
+  setup: () => {
+    identity();
+    runSetup(outputs());
+  },
+  destroy: () => {
+    identity();
+    const ctx = Object.entries(happyPath()).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
+    cdk(['destroy', STACK, ...ctx, ...(yes ? ['--force'] : [])]);
+    console.log(
+      `Removed ${STACK}. Left on purpose: secret ${SIGNING_KEY_SECRET} and the ${TOOLKIT} bootstrap.`,
+    );
+  },
+};
+const cmd = commands[args.find((a) => !a.startsWith('-')) ?? ''];
+if (!cmd) {
+  console.error('usage: node tools/poc-deploy.mjs deploy|diff|setup|destroy [--yes]');
+  process.exit(2);
+}
+await cmd();
