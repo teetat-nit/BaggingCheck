@@ -30,14 +30,27 @@ pnpm dev                                   # API http://localhost:3000, web http
 
 ### Or: the whole stack in Docker, one build + one run
 
-Needs only Docker and bash (Git Bash on Windows); no Node setup or `.env` needed.
+Needs only Docker and Node (no `pnpm install` or `.env` needed); works from cmd, PowerShell
+and bash.
 
 ```sh
-pnpm stack:up        # or: bash tools/stack.sh up
-# behind Zscaler:  EXTRA_CA_CERT_FILE=$HOME/certs/zscaler-root.pem pnpm stack:up
+pnpm stack:up        # or: node tools/stack.mjs up
 pnpm stack:logs      # follow logs
 pnpm stack:down      # stop (DB data kept; S3 photos are dropped, the emulator keeps state in memory)
 ```
+
+Behind Zscaler (office network), point `EXTRA_CA_CERT_FILE` at its root CA first:
+
+```powershell
+$env:EXTRA_CA_CERT_FILE = "$HOME\certs\zscaler-root.pem"; pnpm stack:up     # PowerShell
+```
+
+```bat
+set EXTRA_CA_CERT_FILE=%USERPROFILE%\certs\zscaler-root.pem
+pnpm stack:up
+```
+
+(bash: `EXTRA_CA_CERT_FILE=$HOME/certs/zscaler-root.pem pnpm stack:up`)
 
 It builds and starts PostgreSQL 16, AWS Emulator, a one-shot setup (roles + database,
 migrations, seed, photo bucket), the API on http://localhost:3000 and the web app on

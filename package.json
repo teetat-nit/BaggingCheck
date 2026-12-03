@@ -25,9 +25,9 @@
     "db:setup": "pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed",
     "db:generate": "pnpm --filter @bagcheck/api db:generate",
     "s3:setup": "pnpm --filter @bagcheck/api s3:setup",
-    "stack:up": "bash tools/stack.sh up",
-    "stack:down": "bash tools/stack.sh down",
-    "stack:logs": "bash tools/stack.sh logs",
+    "stack:up": "node tools/stack.mjs up",
+    "stack:down": "node tools/stack.mjs down",
+    "stack:logs": "node tools/stack.mjs logs",
     "emulator:up": "bash tools/aws-emulator/emulator.sh up",
     "emulator:down": "bash tools/aws-emulator/emulator.sh down",
     "openapi:update": "pnpm --filter @bagcheck/api openapi:update"
