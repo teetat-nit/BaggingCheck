@@ -75,7 +75,7 @@ Decision: [ADR-010](adr/010-area-access-guard.md).
 - **Verified 2026-12-03:** CI applied all 4 migrations on PostgreSQL 16 and passed 55 integration
   tests, including the 9 in `area-access.int.test.ts`.
 
-## M3 — Core API (BC-15, BC-16, BC-18, BC-20, BC-23, BC-64) — code complete, awaiting CI
+## M3 — Core API (BC-15, BC-16, BC-18, BC-20, BC-23, BC-64) — done (CI green, PR #5)
 
 Decision: [ADR-011](adr/011-local-s3-aws-emulator.md) (local S3 = AWS Emulator; LocalStack needs a
 paid licence for company use).
@@ -96,7 +96,9 @@ paid licence for company use).
 | Spec test 11                    | `records.int.test.ts` (retry → one version; concurrent retries; key reuse refused)                                                                               |
 | Tests 3/4 on real endpoints     | `records.int.test.ts`                                                                                                                                            |
 
-- Verified locally 2026-12-03 (Docker Desktop): 74 integration tests on PostgreSQL 16 + AWS
+- **Verified in CI 2026-12-03:** AWS Emulator started on the runner; 74 integration tests passed,
+  including the 5 real-S3 tests in `s3-emulator.int.test.ts`. Also verified locally (Docker Desktop):
+  74 integration tests on PostgreSQL 16 + AWS
   Emulator, 103 API unit tests, OpenAPI drift test.
 - Bugs caught by the new tests before CI: `pg_advisory_xact_lock` returns `void`, which Prisma
   cannot read (idempotency returned 500); Vitest picked the AWS SDK's bundler-only build.
