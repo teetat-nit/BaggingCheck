@@ -103,7 +103,7 @@ paid licence for company use).
 - Bugs caught by the new tests before CI: `pg_advisory_xact_lock` returns `void`, which Prisma
   cannot read (idempotency returned 500); Vitest picked the AWS SDK's bundler-only build.
 
-## M4 — Operator app (BC-19, BC-21, BC-22, BC-24, BC-25, BC-71) — code complete, awaiting CI
+## M4 — Operator app (BC-19, BC-21, BC-22, BC-24, BC-25, BC-71) — done (CI green, PR #6)
 
 Decision: [ADR-012](adr/012-operator-app-delivery.md) (API types from `@bagcheck/contracts`; E2E
 in PR CI on the local stack until Dev exists; dev uploads through the Vite proxy; sign-in stays
@@ -131,6 +131,8 @@ local per ADR-009).
   prototype (it does not draw them): reason field, upload progress/retry, 409 message.
 - Found by the Playwright run at phone width: the top bar made pages 574 px wide on a 412 px
   screen (camera shutter unreachable). Fixed; E2E now fails if any screen scrolls sideways.
+- **Verified in CI 2026-12-04:** `e2e` job green (Playwright on API + PostgreSQL 16 + AWS Emulator
+  on the runner), `quality` and `analyze` green.
 - Verified locally 2026-12-04 (Docker Desktop): Playwright happy path green on API + PostgreSQL 16
   - AWS Emulator (browser PUT through the Vite proxy, SigV4 + SHA-256 checked by the emulator);
     76 integration tests, 104 API unit tests, 47 web tests (88% lines); initial JS 121.7 KB gzip
