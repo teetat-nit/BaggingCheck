@@ -1,6 +1,6 @@
 # Progress
 
-## M0 — Repo scaffold (BC-09, BC-58, BC-70) — code complete, awaiting CI run
+## M0 — Repo scaffold (BC-09, BC-58, BC-70) — done (CI green, PR #3)
 
 - pnpm monorepo: `apps/web`, `apps/api`, `packages/contracts`, `packages/config`.
 - Shared ESLint (strict type-checked, `no-explicit-any` = error), TS and Prettier presets.
@@ -17,7 +17,7 @@
 **Demo:** `pnpm install && pnpm test && pnpm build`; `pnpm --filter @bagcheck/api start`
 then `curl localhost:3000/api/v1/health` → `{"status":"ok","db":"skipped"}`.
 
-## M1 — Data layer (BC-12, BC-14, BC-60, BC-62) — code complete, DB tests not yet run
+## M1 — Data layer (BC-12, BC-14, BC-60, BC-62) — done (CI green, PR #3)
 
 - Prisma schema for SPEC section 4 (+ `idempotency_key`), UUID v7 ids.
 - Migration `…_init` (generated DDL + `uuid_generate_v7()`).
@@ -29,12 +29,11 @@ then `curl localhost:3000/api/v1/health` → `{"status":"ok","db":"skipped"}`.
   **9** (`invariants.int.test.ts`) plus Lot normalisation/uniqueness, fixed Area, version
   counter, same-`expectedVersion` race, rules versioning, audit trail and purge.
 
-**Open item:** the integration suite has not run yet. The dev laptop had no Docker, and a
-standalone PostgreSQL was not allowed. It runs in `pr.yml` on the first PR, or locally with
-Docker (`pnpm test:integration`) or `TEST_ADMIN_DATABASE_URL=<superuser URL>`.
-M1 is not done until that run is green (ground rule 1).
+**Verified 2026-12-03:** first CI run with Testcontainers PostgreSQL 16 applied all migrations and
+passed every integration test (db-roles 15, rls 12, invariants 13). Earlier `pr` runs had failed
+because lint ran before `prisma generate`; fixed in PR #3.
 
-## BC-11 (part of M2) — Local sign-in, pluggable identity providers — code complete, DB tests not yet run
+## BC-11 (part of M2) — Local sign-in, pluggable identity providers — done (CI green, PR #3)
 
 Decision: [ADR-009](adr/009-local-login-pluggable-identity.md) (amends ADR-006 / SEC-01).
 
@@ -51,7 +50,7 @@ Decision: [ADR-009](adr/009-local-login-pluggable-identity.md) (amends ADR-006 /
 - Tests: API unit 79 (tokens, OIDC, cookies, service, guards, SEC-02), web 15, integration
   `auth.int.test.ts` (login → /me → refresh → logout against PostgreSQL; JIT provisioning).
 
-**Open:** integration suite still needs its first green CI run (with M1).
+**Verified:** `auth.int.test.ts` (6 tests) green in CI against PostgreSQL 16.
 
 ## Next: M2 remainder — Area access
 
