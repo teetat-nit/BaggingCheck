@@ -140,6 +140,18 @@ local per ADR-009).
 - Still to do by hand before UAT: camera and scanner on real phones (iOS 16+ Safari, Android 10+
   Chrome; spike BC-03), which needs HTTPS (Dev, M6). Lot No. pattern is still the placeholder (D1).
 
+## Local full stack in Docker (dev tooling, between M4 and M5)
+
+- `pnpm stack:up` (`tools/stack.sh`, `docker-compose.yml` profile `full`, root `Dockerfile`):
+  one build + one run for PostgreSQL, AWS Emulator, DB + bucket setup, API and web. The API, web
+  and setup share the emulator's network namespace, so `https://127.0.0.1:9297`, its TLS
+  certificate and the localhost-only endpoint checks work unchanged. Ports 127.0.0.1 only;
+  emulator port not published; telemetry off; no secrets beyond the local-only `.env.example`
+  values. Default `docker compose up -d` (CI, `pnpm dev`) still starts PostgreSQL only.
+- Verified locally 2026-12-03 (Docker Desktop, behind Zscaler): all 5 services healthy, Playwright
+  happy path green against it (`E2E_BASE_URL=http://localhost:5173`), and again after
+  `stack:down` + `stack:up`.
+
 ## Next: M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67)
 
 Search by Lot, gallery, history, version picker, zip download, Admin Area CRUD + rules + user

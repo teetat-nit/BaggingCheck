@@ -31,6 +31,7 @@ pnpm install
 docker compose up -d && cp apps/api/.env.example apps/api/.env && pnpm db:setup
 pnpm emulator:up && source ~/.aws/emulator/9297.env && pnpm s3:setup   # local S3 (ADR-011)
 pnpm dev                 # contracts watch + API :3000 + web :5173
+pnpm stack:up            # OR everything in Docker, one build + one run (stack:down to stop)
 pnpm lint && pnpm format:check && pnpm typecheck
 pnpm test                # unit tests + coverage gates (no DB)
 pnpm test:integration    # PostgreSQL 16 (Testcontainers) + S3 on AWS Emulator (needs Docker)

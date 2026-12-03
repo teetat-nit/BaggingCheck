@@ -1,0 +1,20 @@
+# Build context for the local full-stack image (Dockerfile). Keep secrets and host builds out.
+.git
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.vite
+**/dev-dist
+apps/api/src/generated
+
+# Env files hold local credentials (SEC-06); the stack gets its env from docker-compose.yml.
+**/.env
+**/.env.*
+!**/.env.example
+
+e2e/test-results
+e2e/playwright-report
+docs
+skills
+*.log
