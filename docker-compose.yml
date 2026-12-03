@@ -1,9 +1,58 @@
-# Local development stack (spec section 10, env "local"): PostgreSQL 16.
-# S3 runs in AWS Emulator, started separately: pnpm emulator:up (ADR-011; LocalStack
-# now needs a paid licence for company use).
-# Ports bind to 127.0.0.1 only, so nothing is exposed to the office network.
-#   docker compose up -d && pnpm db:setup
+# Local stacks (spec section 10, env "local"). Ports bind to 127.0.0.1 only, so nothing is
+# exposed to the office network.
+#
+# 1. Dev (default): PostgreSQL 16 only; API and web run on the host with hot reload.
+#      docker compose up -d && pnpm db:setup        (S3: pnpm emulator:up, ADR-011)
+#
+# 2. Full stack, one build + one run (profile "full"): PostgreSQL, AWS Emulator (S3), a
+#    one-shot setup (DB bootstrap, migrate, seed, bucket), the API and the web app.
+#      pnpm stack:up     ->  http://localhost:5173   (pnpm stack:down to stop)
+#    Behind Zscaler: EXTRA_CA_CERT_FILE=$HOME/certs/zscaler-root.pem pnpm stack:up
+#    The API, web and setup share the emulator's network namespace, so the emulator is
+#    https://127.0.0.1:9297 for them exactly as on a dev machine: same SigV4 Host, same TLS
+#    certificate, same localhost-only endpoint checks. The emulator port is not published.
 name: bagcheck
+
+x-app: &app
+  profiles: [full]
+  build: .
+  image: bagcheck-local-app
+  network_mode: service:emulator
+  # The emulator writes this run's credentials, config and CA here; read-only for the app.
+  volumes:
+    - emulator-home:/home/emulator/.aws:ro
+  environment:
+    NODE_ENV: development
+    PORT: '3000'
+    LOG_LEVEL: info
+    CORS_ALLOWED_ORIGINS: http://localhost:5173
+    # Local-only passwords, the same as apps/api/.env.example. Never real credentials.
+    ADMIN_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/postgres
+    DB_MIGRATOR_PASSWORD: local_migrator_pw
+    DB_API_PASSWORD: local_api_pw
+    DB_READONLY_PASSWORD: local_readonly_pw
+    MIGRATOR_DATABASE_URL: postgresql://bagcheck_migrator:local_migrator_pw@postgres:5432/bagcheck
+    DATABASE_URL: postgresql://bagcheck_api:local_api_pw@postgres:5432/bagcheck
+    DB_POOL_MAX: '5'
+    DB_CONNECT_TIMEOUT_MS: '30000'
+    DB_SSL_MODE: disable
+    HEALTH_DB_CHECK: 'true'
+    AUTH_PROVIDERS: local
+    AUTH_LOCAL_ISSUER: urn:bagcheck:local
+    AUTH_LOCAL_AUDIENCE: bagcheck-api
+    AUTH_COOKIE_SECURE: 'false'
+    SEED_LOCAL_PASSWORD: BagCheck-dev-2026
+    S3_PHOTO_BUCKET: bagcheck-photos-local
+    S3_FORCE_PATH_STYLE: 'true'
+    # AWS Emulator only (ADR-011): its own per-run keys and CA, never real AWS credentials.
+    AWS_ENDPOINT_URL: https://127.0.0.1:9297
+    AWS_SHARED_CREDENTIALS_FILE: /home/emulator/.aws/emulator/9297/emulator_credentials
+    AWS_CONFIG_FILE: /home/emulator/.aws/emulator/9297/config
+    AWS_CA_BUNDLE: /home/emulator/.aws/emulator/9297/ca.pem
+    NODE_EXTRA_CA_CERTS: /home/emulator/.aws/emulator/9297/ca.pem
+    AWS_REGION: us-east-1
+    AWS_DEFAULT_REGION: us-east-1
+    AWS_EC2_METADATA_DISABLED: 'true'
 
 services:
   postgres:
@@ -23,5 +72,82 @@ services:
       timeout: 3s
       retries: 20
 
+  # AWS Emulator (ADR-011): built from the latest package on every build (never pinned),
+  # telemetry off, minimal rights, state in memory only (gone when it stops).
+  emulator:
+    profiles: [full]
+    build:
+      context: tools/aws-emulator
+      pull: true
+      no_cache: true
+    image: bagcheck-aws-emulator
+    command: ['-p', '9297', '-t', 'off']
+    environment:
+      EMULATOR_TELEMETRY: 'off'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    volumes:
+      - emulator-home:/home/emulator/.aws
+    # The app containers share this network namespace, so their ports are published here.
+    ports:
+      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:5173:5173'
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -sf --cacert /home/emulator/.aws/emulator/9297/ca.pem https://127.0.0.1:9297/__admin/health
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # One-shot: create roles + DB, run migrations, seed, create the photo bucket. Idempotent.
+  setup:
+    <<: *app
+    command: ['sh', '-c', 'pnpm db:setup && pnpm s3:setup']
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      emulator:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    working_dir: /app/apps/api
+    command: ['node', 'dist/src/main.js']
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  # Vite dev server: serves the PWA, proxies /api to the API and /__s3 to the emulator
+  # (the emulator fails CORS preflights, ADR-011 q5 / ADR-012).
+  web:
+    <<: *app
+    working_dir: /app/apps/web
+    command: ['pnpm', 'exec', 'vite', '--host', '0.0.0.0', '--port', '5173', '--strictPort']
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
 volumes:
   pgdata:
+  emulator-home:

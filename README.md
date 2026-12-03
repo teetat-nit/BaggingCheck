@@ -28,6 +28,26 @@ pnpm dev                                   # API http://localhost:3000, web http
 - API docs (non-prod only): http://localhost:3000/api/docs
 - Health: http://localhost:3000/api/v1/health
 
+### Or: the whole stack in Docker, one build + one run
+
+Needs only Docker and bash (Git Bash on Windows); no Node setup or `.env` needed.
+
+```sh
+pnpm stack:up        # or: bash tools/stack.sh up
+# behind Zscaler:  EXTRA_CA_CERT_FILE=$HOME/certs/zscaler-root.pem pnpm stack:up
+pnpm stack:logs      # follow logs
+pnpm stack:down      # stop (DB data kept; S3 photos are dropped, the emulator keeps state in memory)
+```
+
+It builds and starts PostgreSQL 16, AWS Emulator, a one-shot setup (roles + database,
+migrations, seed, photo bucket), the API on http://localhost:3000 and the web app on
+http://localhost:5173, then waits until all are healthy. Sign in as `sb.operator` /
+`BagCheck-dev-2026`. These are separate containers in one Compose file (profile `full`), not
+one container, so each restarts, logs and health-checks on its own. The images are for local
+use only: no hot reload (rebuild with `pnpm stack:up` after a change), and it uses the same
+ports as `pnpm dev`, so run one or the other. `docker compose up -d` without the profile still
+starts PostgreSQL only.
+
 ## Local S3 (AWS Emulator)
 
 Photos go straight from the phone to S3 on presigned URLs. Locally that S3 is
