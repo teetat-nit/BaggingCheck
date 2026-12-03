@@ -44,6 +44,12 @@ export const bootstrapDatabase = async (opts: BootstrapOptions): Promise<void> =
   const admin = new pg.Client({ connectionString: opts.adminUrl });
   await admin.connect();
   try {
+    // On RDS / Aurora the admin is rds_superuser, not superuser.
+    const su = await admin.query<{ rolsuper: boolean }>(
+      'SELECT rolsuper FROM pg_roles WHERE rolname = current_user',
+    );
+    const adminIsSuperuser = su.rows[0]?.rolsuper ?? false;
+
     const roleDefs: [string, string, string][] = [
       [
         ROLES.migrator,
@@ -54,21 +60,34 @@ export const bootstrapDatabase = async (opts: BootstrapOptions): Promise<void> =
       [ROLES.readonly, opts.passwords.readonly, 'NOCREATEDB'],
     ];
     for (const [role, password, createDb] of roleDefs) {
-      const exists = await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
-      const verb = exists.rowCount ? 'ALTER' : 'CREATE';
+      const existing = await admin.query<{
+        rolsuper: boolean;
+        rolreplication: boolean;
+        rolbypassrls: boolean;
+      }>('SELECT rolsuper, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = $1', [role]);
+      const current = existing.rows[0];
+      // Only a superuser may even name SUPERUSER / REPLICATION / BYPASSRLS in ALTER ROLE. Without
+      // one (RDS), check those flags are off instead of re-stating them; never accept them on.
+      let privileged = 'NOSUPERUSER NOREPLICATION NOBYPASSRLS ';
+      if (current && !adminIsSuperuser) {
+        if (current.rolsuper || current.rolreplication || current.rolbypassrls) {
+          throw new Error(
+            `role ${role} has SUPERUSER, REPLICATION or BYPASSRLS: refusing to go on`,
+          );
+        }
+        privileged = '';
+      }
+      const verb = current ? 'ALTER' : 'CREATE';
       // Role names are constants; the password is escaped as a literal (DDL cannot bind params).
       await admin.query(
-        `${verb} ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS ${createDb} ` +
+        `${verb} ROLE ${role} WITH LOGIN NOCREATEROLE ${privileged}${createDb} ` +
           `PASSWORD ${admin.escapeLiteral(password)}`,
       );
     }
 
-    // On Aurora the admin is rds_superuser, not superuser: it must be able to SET ROLE to the
-    // migrator to make it the database owner.
-    const su = await admin.query<{ rolsuper: boolean }>(
-      'SELECT rolsuper FROM pg_roles WHERE rolname = current_user',
-    );
-    if (!su.rows[0]?.rolsuper) await admin.query(`GRANT ${ROLES.migrator} TO current_user`);
+    // Without superuser, the admin must be able to SET ROLE to the migrator to make it the
+    // database owner.
+    if (!adminIsSuperuser) await admin.query(`GRANT ${ROLES.migrator} TO current_user`);
 
     const db = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [opts.dbName]);
     if (!db.rowCount) {
