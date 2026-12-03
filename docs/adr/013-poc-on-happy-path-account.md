@@ -15,25 +15,30 @@ cluster, VPC with a NAT gateway, and internet-facing load balancer).
 
 A read-only check of the account (2026-12-03) found:
 
+- CloudFront refuses new distributions until AWS Support verifies the account (found at the
+  first deploy).
+
 - Organization SCPs allow most actions in **ap-southeast-2 (Sydney)** only.
 - ap-southeast-7 is not enabled, and CloudFormation in us-east-1 is denied.
 - The Happy Path load balancer has an HTTP listener only.
 - A GitHub OIDC provider exists.
-- Aurora PostgreSQL 16 Serverless v2 with min 0 ACU is offered in Sydney.
+- The account is on the AWS free plan: Aurora refuses new clusters without
+  `WithExpressConfiguration`, which CloudFormation does not support (found at the second deploy).
+  RDS for PostgreSQL 16.16 on db.t4g.micro is offered in Sydney.
 
 ## Decision
 
 One POC environment, stack `Bagcheck-Poc` (`infra/`), deployed with `pnpm poc:deploy`:
 
-| Part             | POC choice                                                                                                                                                              | SPEC target                     |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Account / Region | Current account, ap-southeast-2                                                                                                                                         | 3 accounts, ap-southeast-7      |
-| Network          | Happy Path VPC and NAT. BagCheck adds two isolated DB subnets and its own security groups.                                                                              | Own VPC per environment, no NAT |
-| API runtime      | Fargate service on the Happy Path cluster                                                                                                                               | Lambda (D2, decided in BC-72)   |
-| Entry            | CloudFront (HTTPS) for the web app (S3 + OAC). `/api/*` goes to the Happy Path load balancer, routed to BagCheck by a secret origin header (listener rule priority 10). | CloudFront + HTTP API           |
-| Database         | Aurora PostgreSQL 16 Serverless v2, min 0 / max 2 ACU, auto-pause after 5 min, KMS                                                                                      | Same                            |
-| Data             | Synthetic seed only; photos expire after 30 days; everything `DESTROY`                                                                                                  | Real data, `RETAIN` in Prod     |
-| Pipeline         | `pnpm poc:deploy` from a developer machine                                                                                                                              | GitHub Actions through OIDC     |
+| Part             | POC choice                                                                                                                                                                                                                                                               | SPEC target                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| Account / Region | Current account, ap-southeast-2                                                                                                                                                                                                                                          | 3 accounts, ap-southeast-7      |
+| Network          | Happy Path VPC and NAT. BagCheck adds two isolated DB subnets and its own security groups.                                                                                                                                                                               | Own VPC per environment, no NAT |
+| API runtime      | Fargate service on the Happy Path cluster                                                                                                                                                                                                                                | Lambda (D2, decided in BC-72)   |
+| Entry            | API Gateway HTTP API (HTTPS, default `execute-api` address, 50 rps / burst 100). It forwards every request to the Happy Path load balancer with a secret routing header (listener rule priority 10). The API container also serves the web app and its security headers. | CloudFront + WAF + HTTP API     |
+| Database         | RDS for PostgreSQL 16.16, db.t4g.micro, 20 GB gp2, single AZ, 1-day backups, KMS                                                                                                                                                                                         | Aurora Serverless v2            |
+| Data             | Synthetic seed only; photos expire after 30 days; everything `DESTROY`                                                                                                                                                                                                   | Real data, `RETAIN` in Prod     |
+| Pipeline         | `pnpm poc:deploy` from a developer machine                                                                                                                                                                                                                               | GitHub Actions through OIDC     |
 
 The Happy Path stacks are never modified. BagCheck only references their resources. Outside its
 own resources, it adds:
@@ -48,7 +53,7 @@ Account-specific IDs are read from AWS at deploy time and are never committed.
 
 - KMS encryption for the database, photos and secrets.
 - Generated secrets, injected by ECS. DB URLs are built in the container at runtime.
-- TLS `verify-full` to Aurora.
+- TLS `verify-full` to the database.
 - Private, TLS-only photo bucket.
 - Least-privilege task roles (`photos/*` only).
 - Security headers: CSP, HSTS, `Permissions-Policy: camera=(self)`.
@@ -57,10 +62,13 @@ Account-specific IDs are read from AWS at deploy time and are never committed.
 
 ### Accepted POC exceptions
 
-1. **CloudFront to load balancer is plain HTTP** (no domain or certificate for a TLS listener).
-   Phones always use HTTPS to CloudFront. Before real data: a TLS listener with a certificate,
+1. **API Gateway to load balancer is plain HTTP** (no domain or certificate for a TLS listener).
+   Phones always use HTTPS to API Gateway. Before real data: a TLS listener with a certificate,
    or the SPEC design (HTTP API).
-2. **No WAF (SEC-08):** the SCPs block CloudFormation in us-east-1.
+2. **No CDN and no WAF (SEC-08):** CloudFront needs account verification, and the SCPs block
+   CloudFormation in us-east-1. API Gateway throttling is the only rate limit. The API serves the
+   web files and sets the SEC-09 headers itself (`WEB_DIST_DIR`, `src/common/http/web-hosting.ts`).
+   Once AWS verifies the account, CloudFront can come back in front.
 3. **No CloudTrail trail of our own (SEC-13):** the account's 90-day event history only.
 4. **Shared account and network with another project:** larger blast radius. Acceptable with
    synthetic data only.
@@ -70,7 +78,9 @@ Account-specific IDs are read from AWS at deploy time and are never committed.
 
 - BagCheck can be shown on real phones over HTTPS now. Removing it is `pnpm poc:destroy` (after
   asking), which leaves Happy Path as it was.
-- The Fargate task runs 24/7 (about USD 30–40/month). Aurora bills only while active.
+- The Fargate task and the database run 24/7 (about USD 30–40/month for Fargate; the
+  db.t4g.micro is within the Free Tier allowance while it lasts). No auto-pause: run
+  `pnpm poc:destroy` when the POC is not needed.
 - A Happy Path redeploy that replaces its load balancer, listener or security group would drop
   BagCheck's rule. Redeploying BagCheck adds it back.
 - The full plan ([deploy-pipeline-backlog.md](../backlog/deploy-pipeline-backlog.md)) still applies

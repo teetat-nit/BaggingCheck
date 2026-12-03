@@ -64,7 +64,7 @@ starts PostgreSQL only.
 ## AWS POC (ADR-013)
 
 A proof of concept in the current AWS account (Sydney), inside the Happy Path setup: the API on
-its ECS cluster and load balancer, plus BagCheck's own CloudFront, Aurora Serverless v2, S3, KMS
+its ECS cluster and load balancer, plus BagCheck's own API Gateway entry, RDS PostgreSQL (micro), S3, KMS
 and secrets. Synthetic data only. Needs the AWS CLI signed in (`aws login`), Docker and Node.
 
 ```sh

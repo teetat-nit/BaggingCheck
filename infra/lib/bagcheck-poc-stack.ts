@@ -16,9 +16,8 @@ export interface PocSettings {
   happyPathStack: string;
   listenerRulePriority: number;
   dbSubnetCidrs: [string, string];
-  auroraEngineVersion: string;
-  auroraMaxAcu: number;
-  auroraAutoPauseMinutes: number;
+  /** RDS for PostgreSQL engine version, e.g. "16.16". */
+  postgresVersion: string;
   apiCpu: number;
   apiMemoryMiB: number;
   photoExpiryDays: number;
@@ -56,7 +55,7 @@ export const ORIGIN_HEADER = 'X-BagCheck-Origin';
  * BagCheck POC (docs/backlog/poc-aws-deploy-backlog.md, ADR-013): the API (which also serves the
  * web app) as a Fargate service on the Happy Path cluster, network and load balancer, behind an
  * API Gateway HTTP API for HTTPS (the phone camera needs it; CloudFront is not available to this
- * account yet). Aurora Serverless v2, S3 photos. Everything is removable.
+ * account yet). RDS for PostgreSQL on db.t4g.micro (Aurora needs a paid-plan account), S3 photos. Everything is removable.
  */
 export class BagcheckPocStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: BagcheckPocStackProps) {
@@ -103,10 +102,10 @@ export class BagcheckPocStack extends cdk.Stack {
     });
     const dbSg = new ec2.SecurityGroup(this, 'DbSg', {
       vpc: hp.vpc,
-      description: 'BagCheck POC Aurora',
+      description: 'BagCheck POC PostgreSQL',
       allowAllOutbound: false,
     });
-    dbSg.addIngressRule(appSg, ec2.Port.tcp(5432), 'BagCheck tasks to Aurora');
+    dbSg.addIngressRule(appSg, ec2.Port.tcp(5432), 'BagCheck tasks to PostgreSQL');
     appSg.addIngressRule(hp.albSecurityGroup, ec2.Port.tcp(API_PORT), 'Load balancer to API');
     hp.albSecurityGroup.addEgressRule(
       appSg,
@@ -127,32 +126,35 @@ export class BagcheckPocStack extends cdk.Stack {
       });
     });
 
-    // ---- Aurora PostgreSQL Serverless v2 (pauses when idle) -----------------------------
-    const majorVersion = s.auroraEngineVersion.split('.')[0] ?? s.auroraEngineVersion;
-    const db = new rds.DatabaseCluster(this, 'Db', {
-      engine: rds.DatabaseClusterEngine.auroraPostgres({
-        version: rds.AuroraPostgresEngineVersion.of(s.auroraEngineVersion, majorVersion),
+    // ---- RDS for PostgreSQL, smallest instance (Free Tier eligible) ----------------------
+    const majorVersion = s.postgresVersion.split('.')[0] ?? s.postgresVersion;
+    const db = new rds.DatabaseInstance(this, 'Db', {
+      engine: rds.DatabaseInstanceEngine.postgres({
+        version: rds.PostgresEngineVersion.of(s.postgresVersion, majorVersion),
       }),
+      instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MICRO),
       credentials: rds.Credentials.fromGeneratedSecret('bagcheck_admin', {
         secretName: 'bagcheck-poc/db-admin',
         encryptionKey: key,
         // Keep '-' and '_' (URL-safe); AWS needs at least one punctuation character.
         excludeCharacters: '!"#$%&\'()*+,./:;<=>?@[\\]^`{|}~ ',
       }),
-      writer: rds.ClusterInstance.serverlessV2('Writer', { publiclyAccessible: false }),
-      serverlessV2MinCapacity: 0,
-      serverlessV2MaxCapacity: s.auroraMaxAcu,
-      serverlessV2AutoPauseDuration: cdk.Duration.minutes(s.auroraAutoPauseMinutes),
       vpc: hp.vpc,
       vpcSubnets: { subnets: dbSubnets },
       securityGroups: [dbSg],
+      publiclyAccessible: false,
+      multiAz: false,
+      allocatedStorage: 20,
+      storageType: rds.StorageType.GP2,
+      storageEncrypted: true,
       storageEncryptionKey: key,
-      backup: { retention: cdk.Duration.days(1) },
+      backupRetention: cdk.Duration.days(1),
+      deleteAutomatedBackups: true,
       deletionProtection: false,
       removalPolicy: destroy,
     });
     const adminSecret = db.secret;
-    if (!adminSecret) throw new Error('Aurora admin secret missing');
+    if (!adminSecret) throw new Error('Database admin secret missing');
 
     // ---- Photo bucket (SEC-04) -----------------------------------------------------------
     // A fixed, predictable name (account + Region, resolved at deploy).
@@ -223,7 +225,7 @@ export class BagcheckPocStack extends cdk.Stack {
       cpuArchitecture: ecs.CpuArchitecture.X86_64,
       operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
     };
-    const dbHost = db.clusterEndpoint.hostname;
+    const dbHost = db.dbInstanceEndpointAddress;
 
     const apiTask = new ecs.FargateTaskDefinition(this, 'ApiTask', {
       cpu: s.apiCpu,

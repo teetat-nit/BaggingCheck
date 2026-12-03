@@ -10,9 +10,7 @@ const settings: PocSettings = {
   happyPathStack: 'happy-path-test',
   listenerRulePriority: 10,
   dbSubnetCidrs: ['10.0.20.0/24', '10.0.21.0/24'],
-  auroraEngineVersion: '16.15',
-  auroraMaxAcu: 2,
-  auroraAutoPauseMinutes: 5,
+  postgresVersion: '16.16',
   apiCpu: 512,
   apiMemoryMiB: 1024,
   photoExpiryDays: 30,
@@ -60,17 +58,19 @@ beforeAll(() => {
 });
 
 describe('BagCheck POC stack', () => {
-  it('runs Aurora Serverless v2 that pauses when idle, encrypted, in its own subnets', () => {
-    t.hasResourceProperties('AWS::RDS::DBCluster', {
-      Engine: 'aurora-postgresql',
+  it('runs one small RDS PostgreSQL instance, encrypted, private, in its own subnets', () => {
+    t.resourceCountIs('AWS::RDS::DBCluster', 0);
+    t.resourceCountIs('AWS::RDS::DBInstance', 1);
+    t.hasResourceProperties('AWS::RDS::DBInstance', {
+      Engine: 'postgres',
+      EngineVersion: '16.16',
+      DBInstanceClass: 'db.t4g.micro',
+      AllocatedStorage: '20',
       StorageEncrypted: true,
-      ServerlessV2ScalingConfiguration: {
-        MinCapacity: 0,
-        MaxCapacity: 2,
-        SecondsUntilAutoPause: 300,
-      },
+      PubliclyAccessible: false,
+      MultiAZ: false,
+      DeletionProtection: false,
     });
-    t.hasResourceProperties('AWS::RDS::DBInstance', { PubliclyAccessible: false });
     // Two new subnets whose route tables get no internet route (SEC-07).
     t.resourceCountIs('AWS::EC2::Subnet', 2);
     t.resourceCountIs('AWS::EC2::Route', 0);
