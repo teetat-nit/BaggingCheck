@@ -29,10 +29,12 @@ Progress and open items: [docs/progress.md](docs/progress.md).
 ```sh
 pnpm install
 docker compose up -d && cp apps/api/.env.example apps/api/.env && pnpm db:setup
+pnpm emulator:up && source ~/.aws/emulator/9297.env   # local S3 (ADR-011)
 pnpm dev                 # contracts watch + API :3000 + web :5173
 pnpm lint && pnpm format:check && pnpm typecheck
 pnpm test                # unit tests + coverage gates (no DB)
-pnpm test:integration    # real PostgreSQL 16 via Testcontainers (needs Docker)
+pnpm test:integration    # PostgreSQL 16 (Testcontainers) + S3 on AWS Emulator (needs Docker)
+pnpm openapi:update      # after an API change: regenerate docs/openapi.json (CI checks drift)
 pnpm build               # includes the web 250 KB gzip budget check
 ```
 
@@ -45,5 +47,7 @@ pnpm build               # includes the web 250 KB gzip budget check
 - `apps/api/src/areas` — `GET /areas`, `AreaGuard` + `@AreaScope`, pure rule `decideAreaAccess`.
 - `apps/web` — React 19 PWA. No API or photo caching, ever (PDPA). Sign-in clients in
   `src/auth/` (`AuthClient` interface; access token in memory only).
+- `apps/api/src/records` — Lot lookup, presign/confirm, save version; `src/storage` — `ObjectStore`
+  (S3 or in-memory). Photo bytes never pass through the API.
 - `packages/contracts` — error codes, roles, Lot No. rule, photo limits: shared by web + API.
 - `packages/config` — ESLint / TS / Prettier presets.

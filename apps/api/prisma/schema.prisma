@@ -250,6 +250,7 @@ model Photo {
 
   @@index([recordId])
   @@index([status, createdAt])
+  @@index([uploadedBy, createdAt])
   @@map("photo")
 }
 

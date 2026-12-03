@@ -17,7 +17,13 @@ const swcPlugin = swc.vite({
 // never run against a stale dist build.
 const shared = {
   plugins: [swcPlugin],
-  ssr: { resolve: { conditions: ['@bagcheck/source', ...defaultServerConditions] } },
+  // No "module" condition: it selects bundler-only builds (e.g. AWS SDK dist-es with
+  // extensionless imports) that Node cannot load. The API runs on plain Node, so test like it.
+  ssr: {
+    resolve: {
+      conditions: ['@bagcheck/source', ...defaultServerConditions.filter((c) => c !== 'module')],
+    },
+  },
 };
 
 export default defineConfig({

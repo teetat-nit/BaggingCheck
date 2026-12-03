@@ -16,7 +16,9 @@ Lambda, Aurora PostgreSQL Serverless v2 and S3.
 
 ```sh
 pnpm install
-docker compose up -d
+docker compose up -d                       # PostgreSQL 16
+pnpm emulator:up                           # S3 (AWS Emulator, ADR-011); then:
+source ~/.aws/emulator/9297.env            #   endpoint + credentials for this shell
 cp apps/api/.env.example apps/api/.env     # local-only credentials
 pnpm db:setup                              # roles + database, migrations, seed data
 pnpm dev                                   # API http://localhost:3000, web http://localhost:5173
@@ -24,6 +26,18 @@ pnpm dev                                   # API http://localhost:3000, web http
 
 - API docs (non-prod only): http://localhost:3000/api/docs
 - Health: http://localhost:3000/api/v1/health
+
+## Local S3 (AWS Emulator)
+
+Photos go straight from the phone to S3 on presigned URLs. Locally that S3 is
+[AWS Emulator](https://github.com/aws/aws-emulator) in Docker ([ADR-011](docs/adr/011-local-s3-aws-emulator.md)):
+
+- `pnpm emulator:up` builds and starts it on `127.0.0.1:9297` (telemetry off) and writes
+  `~/.aws/emulator/9297.env`. `pnpm emulator:down` stops it; all state is dropped.
+- **On the office network** (Zscaler TLS inspection) the image build needs the company root CA:
+  `EXTRA_CA_CERT_FILE=/path/to/zscaler-root.pem pnpm emulator:up`. Export "Zscaler Root CA" once
+  from Windows (Certificates → Trusted Root → Export, Base-64). Never disable TLS checks.
+- Run tests or the API in a shell that has sourced the env file; it unsets any real AWS keys.
 
 ## Signing in
 
@@ -53,14 +67,14 @@ prints a new one). The API refuses to start in production without it.
 
 ## Quality gates
 
-| Command                 | What it checks                                                      |
-| ----------------------- | ------------------------------------------------------------------- |
-| `pnpm lint`             | ESLint strict type-checked, 0 warnings                              |
-| `pnpm format:check`     | Prettier                                                            |
-| `pnpm typecheck`        | `tsc --noEmit` in every package                                     |
-| `pnpm test`             | Unit tests + coverage thresholds (api ≥ 70%, web ≥ 60%)             |
-| `pnpm test:integration` | PostgreSQL 16 + real migrations: DB roles, RLS, invariants (Docker) |
-| `pnpm build`            | API + web build, web initial JS ≤ 250 KB gzip                       |
+| Command                 | What it checks                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `pnpm lint`             | ESLint strict type-checked, 0 warnings                                           |
+| `pnpm format:check`     | Prettier                                                                         |
+| `pnpm typecheck`        | `tsc --noEmit` in every package                                                  |
+| `pnpm test`             | Unit tests + coverage thresholds (api ≥ 70%, web ≥ 60%)                          |
+| `pnpm test:integration` | PostgreSQL 16 + migrations + RLS, and real S3 behaviour on AWS Emulator (Docker) |
+| `pnpm build`            | API + web build, web initial JS ≤ 250 KB gzip                                    |
 
 To run integration tests against an existing disposable PostgreSQL 16 instead of
 Testcontainers, set `TEST_ADMIN_DATABASE_URL` to a superuser URL. The tests create and drop

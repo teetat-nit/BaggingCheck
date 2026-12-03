@@ -1,0 +1,1063 @@
+{
+  "components": {
+    "schemas": {
+      "AccessTokenResponseDto": {
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "description": "Seconds until the access token expires",
+            "type": "number"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "tokenType": {
+            "enum": [
+              "Bearer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn",
+          "mustChangePassword"
+        ],
+        "type": "object"
+      },
+      "AreaRefDto": {
+        "properties": {
+          "code": {
+            "example": "SB",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "type": "object"
+      },
+      "AreaRulesDto": {
+        "properties": {
+          "maxPhotos": {
+            "example": 10,
+            "type": "number"
+          },
+          "minPhotos": {
+            "example": 1,
+            "type": "number"
+          },
+          "reasonRequiredOnUpdate": {
+            "type": "boolean"
+          },
+          "rulesVersion": {
+            "description": "Bumps on every rule change; saves record it (invariant 6)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "minPhotos",
+          "maxPhotos",
+          "reasonRequiredOnUpdate",
+          "rulesVersion"
+        ],
+        "type": "object"
+      },
+      "AuthProviderDto": {
+        "properties": {
+          "id": {
+            "example": "local",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "password",
+              "oidc"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "type": "object"
+      },
+      "AuthProvidersResponseDto": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/AuthProviderDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
+      },
+      "ChangePasswordDto": {
+        "properties": {
+          "currentPassword": {
+            "format": "password",
+            "type": "string"
+          },
+          "newPassword": {
+            "description": "10–128 characters; policy in contracts",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object"
+      },
+      "ConfirmPhotoResponseDto": {
+        "properties": {
+          "photoId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "HealthResponseDto": {
+        "properties": {
+          "db": {
+            "enum": [
+              "ok",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "example": "ok",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "LoginDto": {
+        "properties": {
+          "password": {
+            "format": "password",
+            "type": "string"
+          },
+          "username": {
+            "description": "Login id (case-insensitive)",
+            "example": "sb.operator",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object"
+      },
+      "MeResponseDto": {
+        "properties": {
+          "allAreas": {
+            "type": "boolean"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/MyAreaDto"
+            },
+            "type": "array"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "provider": {
+            "example": "local",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "Operator",
+                "Supervisor",
+                "AreaAdmin",
+                "QaCs"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "provider",
+          "roles",
+          "allAreas",
+          "mustChangePassword",
+          "areas"
+        ],
+        "type": "object"
+      },
+      "MyAreaDto": {
+        "properties": {
+          "code": {
+            "example": "SB",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameTh": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "operator",
+              "supervisor",
+              "area_admin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nameTh",
+          "nameEn",
+          "role"
+        ],
+        "type": "object"
+      },
+      "PhotoViewDto": {
+        "properties": {
+          "contentType": {
+            "enum": [
+              "image/jpeg",
+              "image/webp"
+            ],
+            "type": "string"
+          },
+          "height": {
+            "nullable": true,
+            "type": "number"
+          },
+          "photoId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          },
+          "takenAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "url": {
+            "description": "Presigned GET URL (10 min)",
+            "type": "string"
+          },
+          "width": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "photoId",
+          "position",
+          "contentType",
+          "width",
+          "height",
+          "takenAt",
+          "url"
+        ],
+        "type": "object"
+      },
+      "PresignPhotoDto": {
+        "properties": {
+          "areaId": {
+            "description": "Area the operator is working in (checked, never trusted)",
+            "format": "uuid",
+            "type": "string"
+          },
+          "bytes": {
+            "maximum": 2097152,
+            "minimum": 1,
+            "type": "number"
+          },
+          "contentType": {
+            "enum": [
+              "image/jpeg",
+              "image/webp"
+            ],
+            "type": "string"
+          },
+          "height": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "number"
+          },
+          "sha256": {
+            "description": "Base64 SHA-256 of the exact bytes",
+            "example": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+            "type": "string"
+          },
+          "takenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "width": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "areaId",
+          "contentType",
+          "bytes",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "PresignPhotoResponseDto": {
+        "properties": {
+          "photoId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/UploadInstructionsDto"
+          }
+        },
+        "required": [
+          "photoId",
+          "upload"
+        ],
+        "type": "object"
+      },
+      "RecordResponseDto": {
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/AreaRefDto"
+          },
+          "currentVersion": {
+            "$ref": "#/components/schemas/VersionDetailDto"
+          },
+          "lotNo": {
+            "example": "SB-2026-0001",
+            "type": "string"
+          },
+          "urlsExpireAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lotNo",
+          "area",
+          "currentVersion",
+          "urlsExpireAt"
+        ],
+        "type": "object"
+      },
+      "SaveVersionDto": {
+        "properties": {
+          "areaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedVersion": {
+            "description": "Version the client loaded; 0 for a new Lot",
+            "minimum": 0,
+            "type": "number"
+          },
+          "photoIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "areaId",
+          "expectedVersion",
+          "photoIds"
+        ],
+        "type": "object"
+      },
+      "SaveVersionResponseDto": {
+        "properties": {
+          "areaRulesVersion": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lotNo": {
+            "type": "string"
+          },
+          "photoCount": {
+            "type": "number"
+          },
+          "versionNo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "lotNo",
+          "versionNo",
+          "photoCount",
+          "areaRulesVersion",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "UploadInstructionsDto": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Send exactly these headers; they are signed",
+            "type": "object"
+          },
+          "method": {
+            "enum": [
+              "PUT"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "UsableAreaDto": {
+        "properties": {
+          "code": {
+            "example": "SB",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "myRoles": {
+            "description": "Caller roles here; empty when visible only through QA/CS all-Areas read",
+            "items": {
+              "enum": [
+                "operator",
+                "supervisor",
+                "area_admin"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "nameEn": {
+            "example": "Small bag",
+            "type": "string"
+          },
+          "nameTh": {
+            "example": "ถุงเล็ก",
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/AreaRulesDto"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nameTh",
+          "nameEn",
+          "rules",
+          "myRoles"
+        ],
+        "type": "object"
+      },
+      "UsableAreasResponseDto": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/UsableAreaDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "areas"
+        ],
+        "type": "object"
+      },
+      "UserRefDto": {
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "VersionDetailDto": {
+        "properties": {
+          "areaRulesVersion": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserRefDto"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoViewDto"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "versionNo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "versionNo",
+          "createdAt",
+          "createdBy",
+          "reason",
+          "areaRulesVersion",
+          "photos"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "Bagging evidence photos per Lot No. Errors are RFC 9457 problem+json with a stable `code`.",
+    "title": "BagCheck API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/areas": {
+      "get": {
+        "operationId": "AreasController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsableAreasResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Active Areas the caller may use, with their rules",
+        "tags": [
+          "areas"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "LocalAuthController_login",
+        "parameters": [
+          {
+            "description": "Must be \"1\"",
+            "in": "header",
+            "name": "x-bagcheck-csrf",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Sign in with username and password; sets the refresh cookie",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "LocalAuthController_logout",
+        "parameters": [
+          {
+            "description": "Must be \"1\"",
+            "in": "header",
+            "name": "x-bagcheck-csrf",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "End this session and clear the refresh cookie",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "operationId": "LocalAuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change own password; signs out other devices",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/providers": {
+      "get": {
+        "operationId": "AuthController_providers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProvidersResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Enabled sign-in methods",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "LocalAuthController_refresh",
+        "parameters": [
+          {
+            "description": "Must be \"1\"",
+            "in": "header",
+            "name": "x-bagcheck-csrf",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "New access token from the refresh cookie (rotates the cookie)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "deep",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Liveness check (no DB access unless deep check is enabled)",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "MeController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Current user, app roles and assigned Areas",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/records/{lotNo}": {
+      "get": {
+        "operationId": "RecordsController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot or Area is not one of yours"
+          },
+          "404": {
+            "description": "LOT_NOT_FOUND: new Lot (no saved version yet)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lot record: current version and photo view URLs (10 min)",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/records/{lotNo}/photos/{photoId}:confirm": {
+      "post": {
+        "operationId": "RecordsController_confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmPhotoResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot or Area is not one of yours"
+          },
+          "422": {
+            "description": "CHECKSUM_MISMATCH or PHOTO_NOT_CONFIRMED"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify the uploaded object (size, type, SHA-256, image) and confirm it",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/records/{lotNo}/photos:presign": {
+      "post": {
+        "operationId": "RecordsController_presign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignPhotoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignPhotoResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot or Area is not one of yours"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reserve a photo and get a presigned S3 PUT URL (5 min)",
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/api/v1/records/{lotNo}/versions": {
+      "post": {
+        "operationId": "RecordsController_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID; retries within 24 h return the first result",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVersionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveVersionResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot or Area is not one of yours"
+          },
+          "409": {
+            "description": "VERSION_CONFLICT with currentVersion, updatedBy, updatedAt"
+          },
+          "422": {
+            "description": "RULE_MIN_PHOTOS, RULE_MAX_PHOTOS, REASON_REQUIRED, PHOTO_NOT_CONFIRMED"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a new immutable version (409 if expectedVersion is stale)",
+        "tags": [
+          "records"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": []
+}

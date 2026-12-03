@@ -113,7 +113,7 @@ bagcheck/
 ├─ infra/            # AWS CDK app: stacks per section 10
 ├─ e2e/              # Playwright tests
 ├─ docs/             # SPEC.md, adr/, runbooks/
-├─ docker-compose.yml # postgres + localstack (s3)
+├─ docker-compose.yml # postgres (S3: AWS Emulator, tools/aws-emulator, ADR-011)
 └─ .github/workflows/
 ```
 
@@ -335,7 +335,7 @@ All infrastructure is AWS CDK v2 in TypeScript under `infra/`. There is one CDK 
 
 | Env | AWS account | Deploy trigger | Data |
 | --- | --- | --- | --- |
-| local | none (Docker Compose: postgres:16, LocalStack S3) | `pnpm dev` | seed script: 4 Areas, 6 users, 20 Lots |
+| local | none (Docker Compose: postgres:16; S3: AWS Emulator, ADR-011) | `pnpm dev` | seed script: 4 Areas, 6 users, 20 Lots |
 | dev | bagcheck-dev | push to `main` | seed allowed, can be destroyed |
 | test | bagcheck-test | release tag `v*` + manual approval | anonymised copies only; SIT/UAT |
 | prod | bagcheck-prod | same tag after Test sign-off + manual approval (CAB, BC-41) | real data; RETAIN on DB and bucket |
@@ -415,12 +415,12 @@ Every request is traceable from the phone to the database by one correlation id.
 
 ## 13. Testing strategy
 
-The domain rules in section 1 and the security threats in section 7 must each have an automated test that fails if the rule is broken. Most tests run without AWS: PostgreSQL in Testcontainers and S3 through LocalStack or a mocked client.
+The domain rules in section 1 and the security threats in section 7 must each have an automated test that fails if the rule is broken. Most tests run without AWS: PostgreSQL in Testcontainers and S3 through AWS Emulator (ADR-011) or an in-memory store.
 
 | Level | Tool | Scope | Runs |
 | --- | --- | --- | --- |
 | Unit | Jest (api), Vitest (web) | Services, guards, DTO validation, Lot normaliser, rule checks, React hooks | every PR |
-| Integration | Jest + Supertest + Testcontainers PostgreSQL | Real HTTP into Nest app, real DB with migrations + RLS, S3 via LocalStack | every PR |
+| Integration | Jest + Supertest + Testcontainers PostgreSQL | Real HTTP into Nest app, real DB with migrations + RLS, S3 via AWS Emulator (ADR-011) | every PR |
 | Contract | OpenAPI drift check + typed client compile | API and web agree | every PR |
 | Infra | CDK assertions (`Template.fromStack`) + cdk-nag | Bucket policy, encryption, no public access, IAM scope | every PR |
 | E2E | Playwright (mobile viewport, fake camera stream) | Operator save flow, report, admin Area CRUD | Dev after deploy |
@@ -451,7 +451,7 @@ Eight milestones, in order. M0–M3 run fully on local Docker while the AWS acco
 
 | # | Milestone | Backlog | Acceptance criteria |
 | --- | --- | --- | --- |
-| M0 | Repo scaffold | BC-09, BC-58, BC-70 | pnpm monorepo, shared configs, `docker compose up` gives PostgreSQL + LocalStack, `pnpm dev` runs web + api, PR pipeline green with placeholder tests |
+| M0 | Repo scaffold | BC-09, BC-58, BC-70 | pnpm monorepo, shared configs, `docker compose up` gives PostgreSQL (+ `pnpm emulator:up` for S3, ADR-011), `pnpm dev` runs web + api, PR pipeline green with placeholder tests |
 | M1 | Data layer | BC-12, BC-14, BC-60, BC-62 | Prisma schema + migrations for section 4, RLS + triggers + DB roles in SQL migration, seed script, tests 5, 6 and 9 pass |
 | M2 | Auth and Area access | BC-11, BC-13, BC-63, BC-65 | JWT validation (local: mock issuer), `RolesGuard` + `AreaGuard`, `/me`, `/areas`, tests 3, 4 and 10 pass |
 | M3 | Core API | BC-15, BC-16, BC-18, BC-20, BC-23, BC-64 | Lot lookup, presign, confirm, save version with 409 and idempotency, rules, problem+json errors, OpenAPI committed, tests 1, 2, 7, 8 and 11 pass |

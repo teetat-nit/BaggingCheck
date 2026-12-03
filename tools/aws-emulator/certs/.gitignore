@@ -1,0 +1,2 @@
+# Extra root CAs are copied here by emulator.sh at build time. Never commit certificates.
+*.pem

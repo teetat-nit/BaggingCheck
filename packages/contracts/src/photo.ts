@@ -32,3 +32,14 @@ export const buildPhotoKey = (areaCode: string, lotNo: string, photoId: string):
   if (!/^[0-9a-f-]{36}$/.test(photoId)) throw new Error('invalid photo id for key');
   return `photos/${areaCode}/${lotNo}/${photoId}.jpg`;
 };
+
+/**
+ * Magic-number check (threat: "a non-image with a .jpg name", spec section 7). Takes the
+ * first bytes of the stored object; true only if they match the declared type.
+ */
+export const looksLikeImage = (contentType: PhotoContentType, head: Uint8Array): boolean => {
+  if (contentType === 'image/jpeg') return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  // RIFF....WEBP
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  return head.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP';
+};

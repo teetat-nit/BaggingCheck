@@ -22,7 +22,10 @@
     "db:migrate": "pnpm --filter @bagcheck/api db:migrate",
     "db:seed": "pnpm --filter @bagcheck/api db:seed",
     "db:setup": "pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed",
-    "db:generate": "pnpm --filter @bagcheck/api db:generate"
+    "db:generate": "pnpm --filter @bagcheck/api db:generate",
+    "emulator:up": "bash tools/aws-emulator/emulator.sh up",
+    "emulator:down": "bash tools/aws-emulator/emulator.sh down",
+    "openapi:update": "pnpm --filter @bagcheck/api openapi:update"
   },
   "devDependencies": {
     "@bagcheck/config": "workspace:*",

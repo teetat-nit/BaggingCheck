@@ -18,6 +18,18 @@ export interface AppConfig {
   dbSslCaPath: string | undefined;
   healthDbCheck: boolean;
   auth: AuthConfig;
+  storage: StorageConfig;
+}
+
+/** Photo bucket (spec section 4, SEC-04/05). Region comes from AWS_REGION (never hard-coded). */
+export interface StorageConfig {
+  photoBucket: string;
+  /** undefined = SDK default chain (AWS_REGION on Lambda). */
+  region: string | undefined;
+  /** Path-style addressing: needed for local emulators on 127.0.0.1. */
+  forcePathStyle: boolean;
+  /** App CMK for SSE-KMS. Required in production; unset locally (emulator has no KMS key). */
+  sseKmsKeyId: string | undefined;
 }
 
 /** BagCheck's own username/password login (ADR-009). */
@@ -217,6 +229,28 @@ const loadAuthConfig = (
   return { local, oidc, cookieSecure };
 };
 
+const BUCKET_NAME = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+
+const loadStorageConfig = (
+  env: Env,
+  nodeEnv: AppConfig['nodeEnv'],
+  problems: string[],
+): StorageConfig => {
+  const photoBucket =
+    env.S3_PHOTO_BUCKET || (nodeEnv === 'production' ? '' : 'bagcheck-photos-local');
+  if (!BUCKET_NAME.test(photoBucket)) problems.push('S3_PHOTO_BUCKET must be a valid bucket name');
+  const sseKmsKeyId = env.S3_SSE_KMS_KEY_ID || undefined;
+  if (nodeEnv === 'production' && !sseKmsKeyId) {
+    problems.push('S3_SSE_KMS_KEY_ID is required in production (SEC-04: SSE-KMS with the app CMK)');
+  }
+  return {
+    photoBucket,
+    region: env.AWS_REGION || env.AWS_DEFAULT_REGION || undefined,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+    sseKmsKeyId,
+  };
+};
+
 export const loadConfig = (env: Env = process.env): AppConfig => {
   const problems: string[] = [];
   const nodeEnv = oneOf(
@@ -254,6 +288,7 @@ export const loadConfig = (env: Env = process.env): AppConfig => {
     dbSslCaPath: env.DB_SSL_CA_PATH || undefined,
     healthDbCheck,
     auth: loadAuthConfig(env, nodeEnv, problems),
+    storage: loadStorageConfig(env, nodeEnv, problems),
   };
 
   if (nodeEnv === 'production' && config.logLevel === 'debug') {
