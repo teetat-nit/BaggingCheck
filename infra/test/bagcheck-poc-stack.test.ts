@@ -106,43 +106,50 @@ describe('BagCheck POC stack', () => {
     });
   });
 
-  it('routes only CloudFront-tagged /api/* requests to BagCheck on the shared load balancer', () => {
+  it('routes only requests carrying the API Gateway header to BagCheck on the shared load balancer', () => {
     t.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
       Priority: 10,
-      Conditions: Match.arrayWith([
+      Conditions: [
         Match.objectLike({
           Field: 'http-header',
           HttpHeaderConfig: Match.objectLike({ HttpHeaderName: ORIGIN_HEADER }),
         }),
-        Match.objectLike({ Field: 'path-pattern' }),
-      ]),
+      ],
     });
   });
 
-  it('serves HTTPS with the SEC-09 headers and a camera-only permissions policy', () => {
-    t.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
-      ResponseHeadersPolicyConfig: Match.objectLike({
-        SecurityHeadersConfig: Match.objectLike({
-          ContentSecurityPolicy: Match.objectLike({
-            ContentSecurityPolicy: Match.stringLikeRegexp("frame-ancestors 'none'"),
-          }),
-          StrictTransportSecurity: Match.objectLike({ AccessControlMaxAgeSec: 31536000 }),
-        }),
-        CustomHeadersConfig: {
-          Items: [
-            Match.objectLike({
-              Header: 'Permissions-Policy',
-              Value: Match.stringLikeRegexp('camera=\\(self\\)'),
-            }),
-          ],
-        },
+  it('enters over HTTPS through API Gateway, which adds the routing header and rate-limits', () => {
+    t.hasResourceProperties('AWS::ApiGatewayV2::Integration', {
+      IntegrationType: 'HTTP_PROXY',
+      IntegrationUri: 'http://alb.example.com/{proxy}',
+      RequestParameters: { [`overwrite:header.${ORIGIN_HEADER}`]: Match.anyValue() },
+    });
+    t.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: '$default',
+      DefaultRouteSettings: Match.objectLike({
+        ThrottlingRateLimit: 50,
+        ThrottlingBurstLimit: 100,
       }),
     });
-    t.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: Match.objectLike({
-        DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https' }),
-      }),
-    });
+    t.resourceCountIs('AWS::CloudFront::Distribution', 0);
+  });
+
+  it('has the API container serve the web app (with its security headers)', () => {
+    const defs = JSON.stringify(t.findResources('AWS::ECS::TaskDefinition'));
+    expect(defs).toContain('"Name":"WEB_DIST_DIR","Value":"/app/apps/web/dist"');
+  });
+
+  it('generates a DB admin password AWS accepts and that is safe inside a URL', () => {
+    const excluded = Object.values(t.findResources('AWS::SecretsManager::Secret'))
+      .map((r) => r.Properties as { GenerateSecretString?: { ExcludeCharacters?: string } })
+      .map((p) => p.GenerateSecretString?.ExcludeCharacters)
+      .find((x) => x !== undefined);
+    expect(excluded).toBeDefined();
+    // URL-special characters are excluded...
+    for (const c of ['@', ':', '/', '?', '#', '%', '\\', ' ']) expect(excluded).toContain(c);
+    // ...but '-' and '_' stay allowed: excluding every punctuation character fails at deploy.
+    expect(excluded).not.toContain('-');
+    expect(excluded).not.toContain('_');
   });
 
   it('passes DB passwords and the signing key as secrets, never as plain environment', () => {

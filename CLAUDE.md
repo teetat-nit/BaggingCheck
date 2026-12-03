@@ -38,6 +38,7 @@ pnpm test:integration    # PostgreSQL 16 (Testcontainers) + S3 on AWS Emulator (
 pnpm test:e2e            # Playwright happy path on the local stack (ADR-012)
 pnpm openapi:update      # after an API change: regenerate docs/openapi.json (CI checks drift)
 pnpm build               # includes the web 250 KB gzip budget check
+pnpm poc:diff / poc:deploy / poc:destroy   # AWS POC on the Happy Path setup (ADR-013); ask first
 ```
 
 ## Layout
@@ -56,3 +57,5 @@ pnpm build               # includes the web 250 KB gzip budget check
   (S3 or in-memory). Photo bytes never pass through the API.
 - `packages/contracts` — error codes, roles, Lot No. rule, photo limits: shared by web + API.
 - `packages/config` — ESLint / TS / Prettier presets.
+- `infra` — AWS CDK app. POC stack `Bagcheck-Poc` (ADR-013) on the Happy Path VPC, cluster and load
+  balancer; deployed by `tools/poc-deploy.mjs`. Never modify the Happy Path stacks.

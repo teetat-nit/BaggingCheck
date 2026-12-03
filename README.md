@@ -61,6 +61,23 @@ use only: no hot reload (rebuild with `pnpm stack:up` after a change), and it us
 ports as `pnpm dev`, so run one or the other. `docker compose up -d` without the profile still
 starts PostgreSQL only.
 
+## AWS POC (ADR-013)
+
+A proof of concept in the current AWS account (Sydney), inside the Happy Path setup: the API on
+its ECS cluster and load balancer, plus BagCheck's own CloudFront, Aurora Serverless v2, S3, KMS
+and secrets. Synthetic data only. Needs the AWS CLI signed in (`aws login`), Docker and Node.
+
+```sh
+pnpm poc:diff        # read-only preview of what a deploy would change
+pnpm poc:deploy      # bootstrap (once), build, deploy, DB setup, smoke test; prints the URL
+pnpm poc:setup       # re-run only the DB setup task (bootstrap, migrations, seed)
+pnpm poc:destroy     # remove the BagCheck POC (Happy Path is left as it was)
+```
+
+Behind Zscaler, set `EXTRA_CA_CERT_FILE` first, as for `pnpm stack:up`. Sign in as
+`sb.operator`; `pnpm poc:deploy` prints the command that reads the seed password from Secrets
+Manager. Plan and exceptions: [docs/backlog/poc-aws-deploy-backlog.md](docs/backlog/poc-aws-deploy-backlog.md).
+
 ## Local S3 (AWS Emulator)
 
 Photos go straight from the phone to S3 on presigned URLs. Locally that S3 is

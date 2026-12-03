@@ -12,6 +12,7 @@ import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swag
 import { CSRF_HEADER } from '@bagcheck/contracts';
 import { AppModule } from './app.module.js';
 import { CORRELATION_HEADER, correlationIdMiddleware } from './common/http/correlation-id.js';
+import { hostWebApp } from './common/http/web-hosting.js';
 import type { AppConfig, LogLevel } from './config/app-config.js';
 import { API_PREFIX } from './api-prefix.js';
 
@@ -50,6 +51,7 @@ export const configureApp = (app: NestExpressApplication, config: AppConfig): vo
   // SEC-15: small JSON bodies only. Photos never pass through the API (presigned S3, ADR-003).
   app.useBodyParser('json', { limit: '64kb' });
   app.use(correlationIdMiddleware);
+  if (config.webDistDir) hostWebApp(app, config.webDistDir, config.storage);
 
   // SEC-10: exact origins from config; a wildcard is rejected when config loads.
   // credentials=true only so the httpOnly refresh cookie works when the web app and API are
