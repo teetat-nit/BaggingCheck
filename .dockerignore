@@ -11,9 +11,10 @@ cdk.context.json
 apps/api/src/generated
 
 # Env files hold local credentials (SEC-06); the stack gets its env from docker-compose.yml.
+# No "!" exceptions in this file: any negation stops CDK from skipping excluded folders, and
+# hashing the build context then walks every node_modules (the POC deploy hangs for an hour).
 **/.env
 **/.env.*
-!**/.env.example
 
 e2e/test-results
 e2e/playwright-report
