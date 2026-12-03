@@ -21,6 +21,7 @@ pnpm emulator:up                           # S3 (AWS Emulator, ADR-011); then:
 source ~/.aws/emulator/9297.env            #   endpoint + credentials for this shell
 cp apps/api/.env.example apps/api/.env     # local-only credentials
 pnpm db:setup                              # roles + database, migrations, seed data
+pnpm s3:setup                              # photo bucket (after every emulator:up)
 pnpm dev                                   # API http://localhost:3000, web http://localhost:5173
 ```
 
@@ -38,6 +39,17 @@ Photos go straight from the phone to S3 on presigned URLs. Locally that S3 is
   `EXTRA_CA_CERT_FILE=/path/to/zscaler-root.pem pnpm emulator:up`. Export "Zscaler Root CA" once
   from Windows (Certificates → Trusted Root → Export, Base-64). Never disable TLS checks.
 - Run tests or the API in a shell that has sourced the env file; it unsets any real AWS keys.
+- `pnpm s3:setup` creates the photo bucket (state is in memory, so after every `emulator:up`).
+- Browser uploads in `pnpm dev` go to `/__s3` on the Vite server, which forwards them to the
+  emulator unchanged (it fails CORS preflights; [ADR-012](docs/adr/012-operator-app-delivery.md)).
+  Start `pnpm dev` from the shell that sourced the env file.
+
+## Operator app (M4)
+
+Sign in as `sb.operator`, then scan a Lot QR/PDF417 code or type its Lot No., take photos with
+the in-app camera, and save. The camera and `crypto.subtle` need a secure context: use
+`http://localhost:5173` on the PC. A phone needs HTTPS (the Dev environment in M6). Photos stay in
+memory only and are cleared after save or when you leave the Lot (PDPA).
 
 ## Signing in
 
@@ -74,7 +86,12 @@ prints a new one). The API refuses to start in production without it.
 | `pnpm typecheck`        | `tsc --noEmit` in every package                                                  |
 | `pnpm test`             | Unit tests + coverage thresholds (api ≥ 70%, web ≥ 60%)                          |
 | `pnpm test:integration` | PostgreSQL 16 + migrations + RLS, and real S3 behaviour on AWS Emulator (Docker) |
+| `pnpm test:e2e`         | Playwright happy path: mobile viewport, fake camera, real API + DB + emulator    |
 | `pnpm build`            | API + web build, web initial JS ≤ 250 KB gzip                                    |
+
+`pnpm test:e2e` needs the local stack (PostgreSQL, `pnpm db:setup`, emulator + `s3:setup`, env
+file sourced) and Chromium once: `pnpm --filter @bagcheck/e2e exec playwright install chromium`.
+It reuses a running `pnpm dev`, otherwise it starts the API and web itself.
 
 To run integration tests against an existing disposable PostgreSQL 16 instead of
 Testcontainers, set `TEST_ADMIN_DATABASE_URL` to a superuser URL. The tests create and drop

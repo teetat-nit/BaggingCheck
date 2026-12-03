@@ -98,3 +98,19 @@ export const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
 export const PRESIGN_RATE_LIMIT_PER_MINUTE = 30;
 
 export const MAX_REASON_LENGTH = 500;
+
+/** One of my saves, for the success screen (GET /me/recent). */
+export interface RecentSave {
+  lotNo: string;
+  versionNo: number;
+  areaCode: string;
+  photoCount: number;
+  createdAt: string;
+}
+
+/** GET /me/recent: my last saves, newest first. */
+export interface RecentSavesResponse {
+  saves: RecentSave[];
+}
+
+export const RECENT_SAVES_LIMIT = 20;

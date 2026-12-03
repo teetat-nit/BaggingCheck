@@ -368,6 +368,52 @@
         ],
         "type": "object"
       },
+      "RecentSaveDto": {
+        "properties": {
+          "areaCode": {
+            "example": "SB",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lotNo": {
+            "example": "SB-2026-0001",
+            "type": "string"
+          },
+          "photoCount": {
+            "example": 5,
+            "type": "number"
+          },
+          "versionNo": {
+            "example": 2,
+            "type": "number"
+          }
+        },
+        "required": [
+          "lotNo",
+          "versionNo",
+          "areaCode",
+          "photoCount",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "RecentSavesResponseDto": {
+        "properties": {
+          "saves": {
+            "items": {
+              "$ref": "#/components/schemas/RecentSaveDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "saves"
+        ],
+        "type": "object"
+      },
       "RecordResponseDto": {
         "properties": {
           "area": {
@@ -847,6 +893,33 @@
           }
         ],
         "summary": "Current user, app roles and assigned Areas",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/recent": {
+      "get": {
+        "operationId": "RecentController_recent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentSavesResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "My last 20 saves, newest first",
         "tags": [
           "me"
         ]

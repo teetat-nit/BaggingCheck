@@ -1,15 +1,18 @@
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Route, Routes } from 'react-router';
+import { AreaChip } from './area/AreaChip.js';
 import { RequireAuth } from './auth/RequireAuth.js';
 import { useAuth } from './auth/useAuth.js';
 import { OfflineBanner } from './components/OfflineBanner.js';
 import { ChangePasswordPage } from './pages/ChangePasswordPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { LoginPage } from './pages/LoginPage.js';
+import { LotPage } from './pages/LotPage.js';
+import { SavedPage } from './pages/SavedPage.js';
 
 // Report and Admin are code-split so Operators never download them (performance budget,
-// spec section 6). Their real screens arrive in M5.
+// spec section 6). Their real screens arrive in M5. The scanner (ZXing) is split too.
 const ComingSoon = lazy(() => import('./pages/ComingSoonPage.js'));
 
 const TopBar = () => {
@@ -19,6 +22,9 @@ const TopBar = () => {
     <header className="topbar">
       <strong>{t('appName')}</strong>
       <span className="topbar-actions">
+        {status === 'signedIn' && me?.roles.includes('Operator') && !me.mustChangePassword && (
+          <AreaChip />
+        )}
         {status === 'signedIn' && me && (
           <>
             <span className="topbar-user" title={me.displayName}>
@@ -67,6 +73,22 @@ export const App = () => (
             element={
               <RequireAuth>
                 <HomePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/lot/:lotNo"
+            element={
+              <RequireAuth roles={['Operator']}>
+                <LotPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/saved/:lotNo/:version"
+            element={
+              <RequireAuth roles={['Operator']}>
+                <SavedPage />
               </RequireAuth>
             }
           />

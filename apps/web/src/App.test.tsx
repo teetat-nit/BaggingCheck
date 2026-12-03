@@ -8,6 +8,8 @@ import { LocalAuthClient } from './auth/local-auth-client.js';
 import i18n from './i18n.js';
 import { installFakeApi, ME, urlOf } from './test/fake-api.js';
 
+const LOT_LABEL = 'หรือพิมพ์ Lot No. เอง (สำรอง)';
+
 const renderApp = (path = '/') =>
   render(
     <QueryClientProvider
@@ -42,16 +44,16 @@ describe('App shell (signed in via restored session)', () => {
 
   it('renders Thai by default, shows the user, and toggles to English', async () => {
     renderApp();
-    expect(await screen.findByText('บันทึกรูปหลักฐานการบรรจุตาม Lot No.')).toBeInTheDocument();
+    expect(await screen.findByText('บันทึกรูปประกอบ Lot')).toBeInTheDocument();
     expect(screen.getByText(ME.displayName)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
-    expect(await screen.findByText('Bagging evidence photos per Lot No.')).toBeInTheDocument();
+    expect(await screen.findByText('Record Lot photos')).toBeInTheDocument();
   });
 
   it('validates the Lot No. live with the shared rule and normalises it', async () => {
     renderApp();
-    const input = await screen.findByLabelText('Lot No.');
-    const next = screen.getByRole('button', { name: 'ถัดไป' });
+    const input = await screen.findByLabelText(LOT_LABEL);
+    const next = screen.getByRole('button', { name: 'ไป' });
 
     fireEvent.change(input, { target: { value: 'ab' } });
     expect(screen.getByText(/รูปแบบ Lot No. ไม่ถูกต้อง/)).toBeInTheDocument();
@@ -74,14 +76,14 @@ describe('App shell (signed in via restored session)', () => {
 
   it('shows the offline banner and blocks Next when offline', async () => {
     renderApp();
-    await screen.findByLabelText('Lot No.');
+    await screen.findByLabelText(LOT_LABEL);
     const spy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => {
       window.dispatchEvent(new Event('offline'));
     });
     expect(screen.getByRole('alert')).toHaveTextContent('ออฟไลน์');
-    fireEvent.change(screen.getByLabelText('Lot No.'), { target: { value: 'SB-2026-0001' } });
-    expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(LOT_LABEL), { target: { value: 'SB-2026-0001' } });
+    expect(screen.getByRole('button', { name: 'ไป' })).toBeDisabled();
     act(() => {
       spy.mockReturnValue(true);
       window.dispatchEvent(new Event('online'));
@@ -96,7 +98,7 @@ describe('App shell (signed in via restored session)', () => {
 
   it('lazy-loads pages the user may open', async () => {
     renderApp('/somewhere');
-    expect(await screen.findByText('หน้านี้จะพร้อมใน M4')).toBeInTheDocument();
+    expect(await screen.findByText('หน้านี้จะพร้อมเร็ว ๆ นี้')).toBeInTheDocument();
   });
 });
 
@@ -109,7 +111,7 @@ describe('local sign-in', () => {
     expect(screen.getByLabelText('รหัสผ่าน')).toHaveValue('');
 
     await signInVia('SB.Operator', state.password);
-    expect(await screen.findByLabelText('Lot No.')).toBeInTheDocument();
+    expect(await screen.findByLabelText(LOT_LABEL)).toBeInTheDocument();
     expect(screen.getByText(ME.displayName)).toBeInTheDocument();
   });
 
@@ -117,7 +119,7 @@ describe('local sign-in', () => {
     const { fetchMock, state } = installFakeApi();
     renderApp('/login');
     await signInVia('sb.operator', state.password);
-    await screen.findByLabelText('Lot No.');
+    await screen.findByLabelText(LOT_LABEL);
     const login = fetchMock.mock.calls.find(([u]) => urlOf(u).endsWith('/auth/login'));
     expect(new Headers(login?.[1]?.headers).get('x-bagcheck-csrf')).toBe('1');
     expect(login?.[1]?.credentials).toBe('include');
@@ -151,7 +153,7 @@ describe('local sign-in', () => {
       target: { value: 'a long new passphrase' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'บันทึก' }));
-    expect(await screen.findByLabelText('Lot No.')).toBeInTheDocument();
+    expect(await screen.findByLabelText(LOT_LABEL)).toBeInTheDocument();
     expect(state.password).toBe('a long new passphrase');
   });
 

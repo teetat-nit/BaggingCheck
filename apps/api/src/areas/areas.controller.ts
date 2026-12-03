@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import type { AreaRole } from '@bagcheck/contracts';
+import type { AreaRole, UsableArea, UsableAreasResponse } from '@bagcheck/contracts';
 import { Authenticated, CurrentPrincipal } from '../auth/decorators.js';
 import type { Principal } from '../auth/principal.js';
 import { PrismaService } from '../common/prisma/prisma.service.js';
@@ -13,7 +13,7 @@ export class AreaRulesDto {
   rulesVersion!: number;
 }
 
-export class UsableAreaDto {
+export class UsableAreaDto implements UsableArea {
   @ApiProperty() id!: string;
   @ApiProperty({ example: 'SB' }) code!: string;
   @ApiProperty({ example: 'ถุงเล็ก' }) nameTh!: string;
@@ -27,7 +27,7 @@ export class UsableAreaDto {
   myRoles!: AreaRole[];
 }
 
-export class UsableAreasResponseDto {
+export class UsableAreasResponseDto implements UsableAreasResponse {
   @ApiProperty({ type: [UsableAreaDto] }) areas!: UsableAreaDto[];
 }
 

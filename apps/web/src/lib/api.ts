@@ -1,9 +1,9 @@
 import type { ProblemDetails } from '@bagcheck/contracts';
 
 /**
- * Minimal API client. From M3 it gets types generated from docs/openapi.json
- * (openapi-typescript). Base URL comes from build-time config; locally the Vite dev server
- * proxies /api to the Nest app (same origin).
+ * Minimal API client. Request/response types come from @bagcheck/contracts, which the API's
+ * DTOs implement, so a contract change breaks both sides at compile time. Base URL comes from
+ * build-time config; locally the Vite dev server proxies /api to the Nest app (same origin).
  */
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1';
 
@@ -18,6 +18,11 @@ export class ApiError extends Error {
 
   get code(): string | undefined {
     return this.problem?.code;
+  }
+
+  /** Server errors, throttling and gateway hiccups are worth retrying; 4xx answers are not. */
+  get retryable(): boolean {
+    return this.status >= 500 || this.status === 429 || this.status === 408;
   }
 }
 
@@ -48,12 +53,13 @@ interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** false for public endpoints (health, provider list). */
   auth?: boolean;
+  headers?: Record<string, string>;
 }
 
 export const apiRequest = async <T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
-  { body, signal, auth = true }: RequestOptions = {},
+  { body, signal, auth = true, headers = {} }: RequestOptions = {},
 ): Promise<T> => {
   const send = async () => {
     const token = auth ? await tokenSource?.getAccessToken() : null;
@@ -63,6 +69,7 @@ export const apiRequest = async <T>(
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       // Network-only: never served from or written to any cache (spec section 6).

@@ -1,3 +1,5 @@
+import type { AreaRole } from './roles.js';
+
 export const AreaStatus = {
   active: 'active',
   retired: 'retired',
@@ -40,3 +42,18 @@ export const checkAreaRules = (
   }
   return null;
 };
+
+/** One entry of GET /areas: an active Area the caller may use, with its rules. */
+export interface UsableArea {
+  id: string;
+  code: string;
+  nameTh: string;
+  nameEn: string;
+  rules: AreaRules & { rulesVersion: number };
+  /** Caller's roles here; empty when visible only through QA/CS all-Areas read. */
+  myRoles: AreaRole[];
+}
+
+export interface UsableAreasResponse {
+  areas: UsableArea[];
+}
