@@ -27,6 +27,7 @@ import {
   ROLES_KEY,
 } from './decorators.js';
 import { LocalTokenService } from './local/local-token.service.js';
+import { LocalSigningKeys } from './local/signing-keys.js';
 
 const config = loadConfig({
   NODE_ENV: 'test',
@@ -104,6 +105,28 @@ describe('AuthGuard + RolesGuard (deny by default)', () => {
     expect((r.body as { code: string }).code).toBe('UNAUTHENTICATED');
     await request(server).get('/t/any').set('Authorization', 'Bearer abc.def.ghi').expect(401);
     await request(server).get('/t/any').set('Authorization', 'Basic dXNlcjpwYXNz').expect(401);
+  });
+
+  it('spec test 10: a validly signed token for another app (wrong aud) gets 401', async () => {
+    // Same issuer and same signing key, only the audience differs: the strongest form of
+    // "a token for another app". The API Gateway authorizer half of test 10 lands in M6.
+    const keys = app.get(LocalSigningKeys);
+    const otherApp = new LocalTokenService(
+      { ...(config.auth.local as NonNullable<typeof config.auth.local>), audience: 'another-app' },
+      keys,
+    );
+    const { accessToken } = await otherApp.issue({
+      userId: USER,
+      sessionId: SID,
+      roles: ['QaCs'],
+      displayName: 'u',
+      mustChangePassword: false,
+    });
+    const r = await request(server)
+      .get('/t/any')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(401);
+    expect((r.body as { code: string }).code).toBe('UNAUTHENTICATED');
   });
 
   it('authorises by role', async () => {

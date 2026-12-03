@@ -17,6 +17,8 @@ Progress and open items: [docs/progress.md](docs/progress.md).
 - Auth is deny-by-default: every route needs `@Public()`, `@Authenticated()` or `@Roles(...)`
   (a unit test enforces it). Business code uses `@CurrentPrincipal()` only, never a provider's
   token directly, so sign-in methods stay pluggable (ADR-009: local now, Entra ID later).
+- Any route touching a Lot or Area data adds `@AreaScope({ need, lotNo?, areaId? })` (ADR-010):
+  the Area always comes from the DB, never from the client or token.
 - Trade-offs follow ADR-000: Cost > Scalability > Security > Performance, with SPEC section 7
   as a non-negotiable floor.
 - Ask before deploying to Test/Prod, `cdk destroy`, changing key data rules, adding paid
@@ -40,6 +42,7 @@ pnpm build               # includes the web 250 KB gzip budget check
   way business code should run queries (sets `app.user_id` / `app.all_areas`).
 - `apps/api/prisma` — schema, migrations (`*_security_rls` holds RLS/triggers/grants), seed.
 - `apps/api/src/auth` — guards, decorators, token verifiers (`local/`, `oidc/`), `IdentityService`.
+- `apps/api/src/areas` — `GET /areas`, `AreaGuard` + `@AreaScope`, pure rule `decideAreaAccess`.
 - `apps/web` — React 19 PWA. No API or photo caching, ever (PDPA). Sign-in clients in
   `src/auth/` (`AuthClient` interface; access token in memory only).
 - `packages/contracts` — error codes, roles, Lot No. rule, photo limits: shared by web + API.
