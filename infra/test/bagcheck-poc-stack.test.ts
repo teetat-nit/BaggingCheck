@@ -70,6 +70,21 @@ describe('BagCheck POC stack', () => {
       PubliclyAccessible: false,
       MultiAZ: false,
       DeletionProtection: false,
+      CACertificateIdentifier: 'rds-ca-rsa2048-g1',
+    });
+    // The setup task names that CA's root so Prisma migrate can verify the server (verify, not skip).
+    t.hasResourceProperties('AWS::ECS::TaskDefinition', {
+      ContainerDefinitions: Match.arrayWith([
+        Match.objectLike({
+          Name: 'setup',
+          Environment: Match.arrayWith([
+            Match.objectLike({
+              Name: 'DB_SSL_CA_SUBJECT',
+              Value: Match.stringLikeRegexp('Root CA RSA2048 G1$'),
+            }),
+          ]),
+        }),
+      ]),
     });
     // Two new subnets whose route tables get no internet route (SEC-07).
     t.resourceCountIs('AWS::EC2::Subnet', 2);

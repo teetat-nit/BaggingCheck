@@ -23,6 +23,10 @@ const TOOLKIT = 'CDKToolkit-bagcheck-poc';
 const QUALIFIER = 'bcpoc';
 const SIGNING_KEY_SECRET = 'bagcheck-poc/auth-signing-key';
 const args = process.argv.slice(2);
+// The AWS CLI prints task logs (with characters like ×) through Python, which on Windows
+// otherwise uses the console code page and fails on them.
+process.env.PYTHONIOENCODING ??= 'utf-8';
+process.env.PYTHONUTF8 ??= '1';
 const yes = args.includes('--yes');
 
 const fail = (msg) => {

@@ -11,7 +11,25 @@ CA="${DB_SSL_CA_PATH:-/app/rds-ca.pem}"
 # node-postgres style (pg / PrismaPg adapter): verify the certificate and host name.
 PG_TLS="sslmode=verify-full&sslrootcert=${CA}"
 # Prisma schema engine style (prisma migrate): sslcert = the CA file, strict verification.
-PRISMA_TLS="sslmode=require&sslcert=${CA}&sslaccept=strict"
+# It reads only the first certificate of that file, so with DB_SSL_CA_SUBJECT set it gets a
+# file holding just the matching root CA from the bundle (the instance's pinned CA).
+PRISMA_CA="${CA}"
+if [ -n "${DB_SSL_CA_SUBJECT:-}" ]; then
+  PRISMA_CA="$(mktemp --suffix=.pem)"
+  split_dir="$(mktemp -d)"
+  awk -v d="${split_dir}" '/BEGIN CERTIFICATE/{n++} n{print > (d "/" n ".pem")}' "${CA}"
+  for f in "${split_dir}"/*.pem; do
+    if openssl x509 -in "$f" -noout -subject -nameopt RFC2253 | grep -qF "CN=${DB_SSL_CA_SUBJECT},"; then
+      cat "$f" >> "${PRISMA_CA}"
+    fi
+  done
+  rm -rf "${split_dir}"
+  if [ ! -s "${PRISMA_CA}" ]; then
+    echo "No certificate with CN=${DB_SSL_CA_SUBJECT} in ${CA}" >&2
+    exit 1
+  fi
+fi
+PRISMA_TLS="sslmode=require&sslcert=${PRISMA_CA}&sslaccept=strict"
 
 if [ -n "${DB_API_PASSWORD:-}" ]; then
   # The API sets TLS itself from DB_SSL_MODE / DB_SSL_CA_PATH, so no TLS parameters here.
