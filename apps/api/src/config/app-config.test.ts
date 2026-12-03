@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './app-config.js';
 
+/** What production needs from AWS (SEC-04): a real bucket and the app CMK. */
+const prodStorage = {
+  S3_PHOTO_BUCKET: 'bagcheck-prod-photos',
+  S3_SSE_KMS_KEY_ID: 'alias/bagcheck-app',
+};
+
 const base = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://bagcheck_api:x@localhost:5432/bagcheck',
@@ -45,6 +51,7 @@ describe('loadConfig', () => {
         NODE_ENV: 'production',
         DB_SSL_MODE: 'verify-full',
         AUTH_LOCAL_SIGNING_KEY: 'pem-from-secrets-manager',
+        ...prodStorage,
       }).dbSslMode,
     ).toBe('verify-full');
   });
@@ -111,12 +118,35 @@ describe('loadConfig', () => {
       AUTH_OIDC_ENTRA_ISSUER: 'http://insecure.example',
       AUTH_OIDC_ENTRA_AUDIENCE: 'a',
       AUTH_OIDC_ENTRA_JWKS_URI: 'https://x.example/keys',
+      ...prodStorage,
     };
     expect(() => loadConfig(prodEntra)).toThrow(/ISSUER must be an https URL/);
     const ok = loadConfig({ ...prodEntra, AUTH_OIDC_ENTRA_ISSUER: 'https://idp.example' });
     expect(ok.auth.local).toBeNull();
     expect(() => loadConfig({ ...base, AUTH_PROVIDERS: 'local,local' })).toThrow(/duplicates/);
     expect(() => loadConfig({ ...base, AUTH_PROVIDERS: 'Bad_Id' })).toThrow(/must match/);
+  });
+
+  it('storage: local default bucket, path-style for emulators, Region from the environment', () => {
+    const c = loadConfig({ ...base, S3_FORCE_PATH_STYLE: 'true', AWS_REGION: 'ap-southeast-7' });
+    expect(c.storage).toEqual({
+      photoBucket: 'bagcheck-photos-local',
+      region: 'ap-southeast-7',
+      forcePathStyle: true,
+      sseKmsKeyId: undefined,
+    });
+    expect(() => loadConfig({ ...base, S3_PHOTO_BUCKET: 'Bad_Bucket' })).toThrow(/S3_PHOTO_BUCKET/);
+  });
+
+  it('requires a real bucket and SSE-KMS key in production (SEC-04)', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      DB_SSL_MODE: 'verify-full',
+      AUTH_LOCAL_SIGNING_KEY: 'k',
+    };
+    expect(() => loadConfig(prod)).toThrow(/S3_PHOTO_BUCKET[\s\S]*S3_SSE_KMS_KEY_ID/);
+    expect(loadConfig({ ...prod, ...prodStorage }).storage.sseKmsKeyId).toBe('alias/bagcheck-app');
   });
 
   it('defaults to verify-full when DB_SSL_MODE is unset', () => {

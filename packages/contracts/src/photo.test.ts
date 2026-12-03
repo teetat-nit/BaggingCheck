@@ -34,3 +34,17 @@ describe('misc contracts', () => {
     expect(problemType('VERSION_CONFLICT')).toMatch(/\/version-conflict$/);
   });
 });
+
+describe('looksLikeImage', () => {
+  it('recognises JPEG and WebP by magic number, not by name', async () => {
+    const { looksLikeImage } = await import('./photo.js');
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+    const webp = new TextEncoder().encode('RIFF\x00\x00\x00\x00WEBPVP8 ');
+    const pdf = new TextEncoder().encode('%PDF-1.7 hello');
+    expect(looksLikeImage('image/jpeg', jpeg)).toBe(true);
+    expect(looksLikeImage('image/webp', webp)).toBe(true);
+    expect(looksLikeImage('image/jpeg', pdf)).toBe(false);
+    expect(looksLikeImage('image/webp', jpeg)).toBe(false);
+    expect(looksLikeImage('image/jpeg', new Uint8Array())).toBe(false);
+  });
+});

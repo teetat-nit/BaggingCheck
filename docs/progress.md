@@ -4,7 +4,7 @@
 
 - pnpm monorepo: `apps/web`, `apps/api`, `packages/contracts`, `packages/config`.
 - Shared ESLint (strict type-checked, `no-explicit-any` = error), TS and Prettier presets.
-- `docker-compose.yml`: PostgreSQL 16 + LocalStack S3, bound to 127.0.0.1.
+- `docker-compose.yml`: PostgreSQL 16, bound to 127.0.0.1 (S3 moved to AWS Emulator, ADR-011).
 - `pnpm dev` runs contracts (watch) + API (`nest start --watch`) + web (Vite, `/api` proxy).
 - API: config validation (rejects CORS `*`, requires TLS verify-full in prod), problem+json
   errors, correlation id, 64 KB body limit, global whitelist ValidationPipe, `/api/v1/health`
@@ -75,8 +75,34 @@ Decision: [ADR-010](adr/010-area-access-guard.md).
 - **Verified 2026-12-03:** CI applied all 4 migrations on PostgreSQL 16 and passed 55 integration
   tests, including the 9 in `area-access.int.test.ts`.
 
-## Next: M3 — Core API (BC-15, BC-16, BC-18, BC-20, BC-23, BC-64)
+## M3 — Core API (BC-15, BC-16, BC-18, BC-20, BC-23, BC-64) — code complete, awaiting CI
 
-Lot lookup, presign, confirm, save version with 409 and idempotency, Area rules, OpenAPI
-committed with a CI drift check; spec tests 1, 2, 7, 8, 11. Needs a decision on local S3
-(LocalStack image now needs an auth token) before photo upload tests.
+Decision: [ADR-011](adr/011-local-s3-aws-emulator.md) (local S3 = AWS Emulator; LocalStack needs a
+paid licence for company use).
+
+| M3 acceptance item              | Where                                                                                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lot lookup                      | `GET /records/{lotNo}`: current version, photos in order, presigned GET URLs (10 min)                                                                            |
+| Presign                         | `POST /records/{lotNo}/photos:presign`: claims a new Lot for the Area, 30/min/user rate limit, PUT URL (5 min) signing Content-Type + SHA-256 (+ SSE-KMS in AWS) |
+| Confirm                         | `POST .../photos/{photoId}:confirm`: HeadObject size/type/SHA-256 + JPEG/WebP magic bytes                                                                        |
+| Save version, 409, idempotency  | `POST .../versions`: section 4 transaction (FOR UPDATE, rules, confirmed photos, append), 409 with who/when, `Idempotency-Key` (24 h, advisory lock)             |
+| Area rules                      | min/max photos, reason on update, rules version recorded                                                                                                         |
+| problem+json errors             | stable codes from `@bagcheck/contracts`                                                                                                                          |
+| OpenAPI committed + drift check | `docs/openapi.json`; `openapi.test.ts` fails on drift; `pnpm openapi:update`                                                                                     |
+| Spec test 1                     | `records.int.test.ts` (new Lot, 5 photos → v1, supervisor sees it)                                                                                               |
+| Spec test 2                     | `records.int.test.ts` (concurrent saves → one 201 + one 409; also two first saves)                                                                               |
+| Spec test 7                     | `records.int.test.ts` (RULE_MIN_PHOTOS, REASON_REQUIRED, RULE_MAX_PHOTOS)                                                                                        |
+| Spec test 8                     | `s3-emulator.int.test.ts` (real presigned PUT: wrong SHA-256 → 400, wrong type → 403) + `records.int.test.ts` (CHECKSUM_MISMATCH, non-image refused)             |
+| Spec test 11                    | `records.int.test.ts` (retry → one version; concurrent retries; key reuse refused)                                                                               |
+| Tests 3/4 on real endpoints     | `records.int.test.ts`                                                                                                                                            |
+
+- Verified locally 2026-12-03 (Docker Desktop): 74 integration tests on PostgreSQL 16 + AWS
+  Emulator, 103 API unit tests, OpenAPI drift test.
+- Bugs caught by the new tests before CI: `pg_advisory_xact_lock` returns `void`, which Prisma
+  cannot read (idempotency returned 500); Vitest picked the AWS SDK's bundler-only build.
+
+## Next: M4 — Operator app (BC-19, BC-21, BC-22, BC-24, BC-25, BC-71)
+
+Area picker, scan + manual entry, camera, compress + upload with progress/retry, draft summary,
+409 UX, success screen; Playwright happy path. Local browser uploads to the emulator go through
+the Vite proxy (ADR-011 q5).

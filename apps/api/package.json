@@ -18,9 +18,12 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:generate": "prisma generate",
     "user:create": "tsx scripts/create-local-user.ts",
-    "auth:keygen": "node scripts/generate-signing-key.mjs"
+    "auth:keygen": "node scripts/generate-signing-key.mjs",
+    "openapi:update": "node scripts/openapi-update.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1184.0",
+    "@aws-sdk/s3-request-presigner": "3.1184.0",
     "@bagcheck/contracts": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",

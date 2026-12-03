@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { CSRF_HEADER } from '@bagcheck/contracts';
 import { AppModule } from './app.module.js';
 import { CORRELATION_HEADER, correlationIdMiddleware } from './common/http/correlation-id.js';
@@ -37,7 +37,15 @@ export const createApp = async (config: AppConfig): Promise<INestApplication> =>
       logLevels: NEST_LEVELS[config.logLevel],
     }),
   });
+  configureApp(app, config);
+  return app;
+};
 
+/**
+ * Everything applied to the HTTP app besides module wiring. Exported so tests that override a
+ * provider (e.g. the object store) still run with exactly the production settings.
+ */
+export const configureApp = (app: NestExpressApplication, config: AppConfig): void => {
   app.disable('x-powered-by');
   // SEC-15: small JSON bodies only. Photos never pass through the API (presigned S3, ADR-003).
   app.useBodyParser('json', { limit: '64kb' });
@@ -75,13 +83,25 @@ export const createApp = async (config: AppConfig): Promise<INestApplication> =>
   );
 
   if (config.nodeEnv !== 'production') {
-    const doc = SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder().setTitle('BagCheck API').setVersion('1.0.0').addBearerAuth().build(),
-    );
-    SwaggerModule.setup('api/docs', app, doc);
+    SwaggerModule.setup('api/docs', app, buildOpenApiDocument(app));
   }
 
   app.enableShutdownHooks();
-  return app;
 };
+
+/**
+ * The API contract (spec section 5). The same function feeds /api/docs and the committed
+ * docs/openapi.json, which CI compares on every PR (openapi.test.ts) so they cannot drift.
+ */
+export const buildOpenApiDocument = (app: INestApplication): OpenAPIObject =>
+  SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder()
+      .setTitle('BagCheck API')
+      .setDescription(
+        'Bagging evidence photos per Lot No. Errors are RFC 9457 problem+json with a stable `code`.',
+      )
+      .setVersion('1.0.0')
+      .addBearerAuth()
+      .build(),
+  );

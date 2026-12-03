@@ -44,11 +44,23 @@ jobs:
       - name: Type check (tsc --noEmit, all packages)
         run: pnpm typecheck
 
+      # Includes the OpenAPI drift check (apps/api/src/openapi.test.ts vs docs/openapi.json).
       - name: Unit tests + coverage thresholds
         run: pnpm test
 
-      - name: DB integration tests (Testcontainers PostgreSQL 16, real migrations + RLS)
-        run: pnpm test:integration
+      - name: Start AWS Emulator (local S3 for photo upload tests, ADR-011; telemetry off)
+        run: tools/aws-emulator/emulator.sh up
+
+      # No real AWS credentials exist in this job; the env file also unsets any, and the S3
+      # test refuses any endpoint but the local emulator.
+      - name: Integration tests (PostgreSQL 16 + RLS via Testcontainers; S3 via AWS Emulator)
+        run: |
+          source "$HOME/.aws/emulator/9297.env"
+          pnpm test:integration
+
+      - name: Stop AWS Emulator
+        if: always()
+        run: tools/aws-emulator/emulator.sh down
 
       - name: Build web + api (includes the 250 KB gzip bundle budget)
         run: pnpm build
@@ -57,5 +69,4 @@ jobs:
         run: pnpm audit --audit-level=high
 
       # Added in later milestones:
-      #   M3: OpenAPI drift check (docs/openapi.json)
       #   M6: cdk synth + cdk-nag, cdk diff against Dev posted as a PR comment

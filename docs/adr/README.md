@@ -13,6 +13,7 @@
 | 008 | [Where data-layer invariants are enforced](008-data-layer-enforcement.md)                        | Accepted              |
 | 009 | [Local sign-in now, pluggable OIDC / Microsoft 365 later](009-local-login-pluggable-identity.md) | Accepted (amends 006) |
 | 010 | [Area access guard and cross-Area Lot lookup](010-area-access-guard.md)                          | Accepted              |
+| 011 | [AWS Emulator instead of LocalStack for local S3](011-local-s3-aws-emulator.md)                  | Accepted              |
 
 ADRs 001–006 are summarised in `docs/SPEC.md` section 2; their full write-ups are still to do.
 New ADRs: copy the structure of 007/008, next number, one decision per file.
