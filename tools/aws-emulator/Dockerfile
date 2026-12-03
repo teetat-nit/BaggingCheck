@@ -12,7 +12,7 @@ RUN case "$TARGETARCH" in arm64) a=aarch64 ;; amd64) a=x86_64 ;; *) exit 1 ;; es
     && curl -fsSLo /tmp/aws-emulator.rpm \
        "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-$a.rpm" \
     && rpm -i /tmp/aws-emulator.rpm && rm /tmp/aws-emulator.rpm \
-    && mkdir -p /home/emulator/.aws && chown -R 1000 /home/emulator && chmod 0700 /home/emulator/.aws
+    && mkdir -p /home/emulator/.aws && chown -R 1000 /home/emulator
 USER 1000
 ENV HOME=/home/emulator
 ENV PATH=/opt/aws-emulator/bin:$PATH
