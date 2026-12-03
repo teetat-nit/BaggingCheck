@@ -52,7 +52,29 @@ Decision: [ADR-009](adr/009-local-login-pluggable-identity.md) (amends ADR-006 /
 
 **Verified:** `auth.int.test.ts` (6 tests) green in CI against PostgreSQL 16.
 
-## Next: M2 remainder — Area access
+## M2 — Auth and Area access (BC-11, BC-13, BC-63, BC-65) — code complete, awaiting CI
 
-`AreaGuard` (Area from `user_area`, never from the client), `GET /areas`, spec tests 3 and 4.
-Spec test 10 (wrong audience) is covered at the NestJS layer; the API Gateway part lands in M6.
+Decision: [ADR-010](adr/010-area-access-guard.md).
+
+| M2 acceptance item                                      | Where                                                                               |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| JWT validation                                          | BC-11 (`AuthGuard`, local ES256 + OIDC verifiers)                                   |
+| `RolesGuard`                                            | BC-11 (global, deny by default, SEC-02 test)                                        |
+| `AreaGuard`                                             | `@AreaScope({ need, lotNo?, areaId? })` → `AreaGuard`; pure rule `decideAreaAccess` |
+| `GET /me`                                               | BC-11                                                                               |
+| `GET /areas`                                            | `AreasController`: caller's active Areas with rules and roles; QA/CS sees all       |
+| Spec test 3 (SB operator, GR Lot → 403 `AREA_MISMATCH`) | `area.guard.test.ts`, `area-access.int.test.ts` (real DB)                           |
+| Spec test 4 (tampered `areaId` rejected)                | same two files                                                                      |
+| Spec test 10 (wrong `aud` → 401)                        | `auth.guards.test.ts` (NestJS layer); API Gateway part in M6                        |
+
+- Migration `…_area_access`: `app_lot_area(lot_no)`, a SECURITY DEFINER lookup that returns only
+  a Lot's Area id, so the API can answer 403 instead of RLS's "not found".
+- Area role always comes from `user_area`, never from the token; retired Areas refuse writes
+  (`AREA_RETIRED`); refusals log `AreaMismatchBlocked`.
+- Tests 3 and 4 run on probe routes now; they are repeated on the real endpoints in M3.
+
+## Next: M3 — Core API (BC-15, BC-16, BC-18, BC-20, BC-23, BC-64)
+
+Lot lookup, presign, confirm, save version with 409 and idempotency, Area rules, OpenAPI
+committed with a CI drift check; spec tests 1, 2, 7, 8, 11. Needs a decision on local S3
+(LocalStack image now needs an auth token) before photo upload tests.
