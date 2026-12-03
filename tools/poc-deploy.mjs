@@ -147,7 +147,7 @@ const runSetup = (o) => {
   ]);
   const taskArn = started.tasks?.[0]?.taskArn;
   if (!taskArn) fail(`setup task did not start: ${JSON.stringify(started.failures)}`);
-  console.log('  waiting for it to finish (the database may need ~15 s to resume)…');
+  console.log('  waiting for it to finish…');
   const w = spawnSync(
     'aws',
     [

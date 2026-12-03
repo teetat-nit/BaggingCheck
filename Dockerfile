@@ -49,7 +49,7 @@ RUN --mount=type=cache,target=/home/node/.pnpm-store,uid=1000,gid=1000 \
 FROM local AS aws
 # The POC API also serves the web app (no CDN yet, ADR-013): build it into the image.
 RUN pnpm --filter @bagcheck/web build
-# RDS CA bundle, so the API and setup task verify Aurora's certificate (SEC-06, verify-full).
+# RDS CA bundle, so the API and setup task verify the database certificate (SEC-06, verify-full).
 RUN if [ -s /etc/extra-ca.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/extra-ca.pem; fi \
     && node -e "fetch('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem').then(async (r) => { if (!r.ok) throw new Error('RDS CA bundle: HTTP ' + r.status); require('node:fs').writeFileSync('/app/rds-ca.pem', await r.text()); })"
 ENV NODE_ENV=production \
