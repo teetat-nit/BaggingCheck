@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - e2e
+  - infra
 
 # Exact versions only (spec section 3: pin exact versions, commit the lockfile).
 savePrefix: ''

@@ -1,0 +1,23 @@
+{
+  "app": "npx tsx bin/app.ts",
+  "output": "cdk.out",
+  "context": {
+    "bagcheck:poc": {
+      "happyPathStack": "happy-path-dev",
+      "listenerRulePriority": 10,
+      "dbSubnetCidrs": ["10.0.20.0/24", "10.0.21.0/24"],
+      "auroraEngineVersion": "16.15",
+      "auroraMaxAcu": 2,
+      "auroraAutoPauseMinutes": 5,
+      "apiCpu": 512,
+      "apiMemoryMiB": 1024,
+      "photoExpiryDays": 30,
+      "logRetentionDays": 30
+    },
+    "@aws-cdk/aws-ec2:restrictDefaultSecurityGroup": true,
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/core:target-partitions": ["aws"],
+    "@aws-cdk/core:bootstrapQualifier": "bcpoc"
+  },
+  "toolkitStackName": "CDKToolkit-bagcheck-poc"
+}

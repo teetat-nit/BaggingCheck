@@ -6,6 +6,8 @@
 **/*.tsbuildinfo
 **/.vite
 **/dev-dist
+**/cdk.out
+cdk.context.json
 apps/api/src/generated
 
 # Env files hold local credentials (SEC-06); the stack gets its env from docker-compose.yml.

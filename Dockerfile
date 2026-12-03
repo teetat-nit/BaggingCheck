@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1
-# Local full stack image (docker-compose.yml, profile "full"): one image for the one-shot
-# setup (DB bootstrap, migrate, seed, S3 bucket), the API and the web dev server.
-# NOT a production image: it keeps dev dependencies and runs Vite's dev server, which the
-# dev-only S3 upload proxy needs (ADR-012). Production packaging is M6.
-FROM node:24-bookworm-slim
+# Two targets:
+#  - local: the full local stack (docker-compose.yml, profile "full"): one image for the one-shot
+#    setup (DB bootstrap, migrate, seed, S3 bucket), the API and the web dev server.
+#  - aws:   the POC API + setup task on ECS Fargate (infra/, docs/backlog/poc-aws-deploy-backlog.md).
+# Neither is a hardened production image: both keep dev dependencies (the setup task needs the
+# Prisma CLI and tsx). Production packaging is M6.
+FROM node:24-bookworm-slim AS local
 
 ENV CI=true \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -39,3 +41,11 @@ RUN --mount=type=cache,target=/home/node/.pnpm-store,uid=1000,gid=1000 \
     && pnpm db:generate \
     && pnpm --filter @bagcheck/contracts build \
     && pnpm --filter @bagcheck/api build
+
+FROM local AS aws
+# RDS CA bundle, so the API and setup task verify Aurora's certificate (SEC-06, verify-full).
+RUN if [ -s /etc/extra-ca.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/extra-ca.pem; fi     && node -e "fetch('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem').then(async (r) => { if (!r.ok) throw new Error('RDS CA bundle: HTTP ' + r.status); require('node:fs').writeFileSync('/app/rds-ca.pem', await r.text()); })"
+ENV NODE_ENV=production     DB_SSL_MODE=verify-full     DB_SSL_CA_PATH=/app/rds-ca.pem
+WORKDIR /app/apps/api
+ENTRYPOINT ["sh", "/app/infra/docker/entrypoint.sh"]
+CMD ["node", "dist/src/main.js"]
