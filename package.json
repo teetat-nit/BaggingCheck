@@ -21,7 +21,8 @@
     "db:bootstrap": "pnpm --filter @bagcheck/api db:bootstrap",
     "db:migrate": "pnpm --filter @bagcheck/api db:migrate",
     "db:seed": "pnpm --filter @bagcheck/api db:seed",
-    "db:setup": "pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed"
+    "db:setup": "pnpm db:bootstrap && pnpm db:migrate && pnpm db:seed",
+    "db:generate": "pnpm --filter @bagcheck/api db:generate"
   },
   "devDependencies": {
     "@bagcheck/config": "workspace:*",

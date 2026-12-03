@@ -23,6 +23,9 @@ allowBuilds:
 overrides:
   # GHSA-7589-6fvf-x4pw (high, ReDoS) via prisma > @prisma/config, which pins effect 3.20.0.
   effect: 3.22.6
+  # One copy of Node's global types, matching the Node 24 runtime (.nvmrc, Lambda nodejs24.x).
+  # Other @types/* packages ask for "*", which would otherwise pull the newest major.
+  '@types/node': 24.19.4
 
 # pnpm's minimum-release-age guard: these pinned versions were newer than the guard window
 # when first installed (Dec 2026). Remove each entry once it is older than the window.

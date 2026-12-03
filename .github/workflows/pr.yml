@@ -30,6 +30,11 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      # The Prisma client is generated code (git-ignored). Lint and typecheck need its types,
+      # so generate it before any check runs; a fresh CI checkout does not have it.
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
       - name: Lint
         run: pnpm lint
 
