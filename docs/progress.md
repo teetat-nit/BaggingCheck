@@ -52,7 +52,7 @@ Decision: [ADR-009](adr/009-local-login-pluggable-identity.md) (amends ADR-006 /
 
 **Verified:** `auth.int.test.ts` (6 tests) green in CI against PostgreSQL 16.
 
-## M2 — Auth and Area access (BC-11, BC-13, BC-63, BC-65) — code complete, awaiting CI
+## M2 — Auth and Area access (BC-11, BC-13, BC-63, BC-65) — done (CI green, PR #4)
 
 Decision: [ADR-010](adr/010-area-access-guard.md).
 
@@ -72,6 +72,8 @@ Decision: [ADR-010](adr/010-area-access-guard.md).
 - Area role always comes from `user_area`, never from the token; retired Areas refuse writes
   (`AREA_RETIRED`); refusals log `AreaMismatchBlocked`.
 - Tests 3 and 4 run on probe routes now; they are repeated on the real endpoints in M3.
+- **Verified 2026-12-03:** CI applied all 4 migrations on PostgreSQL 16 and passed 55 integration
+  tests, including the 9 in `area-access.int.test.ts`.
 
 ## Next: M3 — Core API (BC-15, BC-16, BC-18, BC-20, BC-23, BC-64)
 
