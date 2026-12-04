@@ -11,6 +11,9 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import type { Construct } from 'constructs';
 
+/** Same as EXPORT_EXPIRY_DAYS in @bagcheck/contracts (report zips, ADR-014). */
+const EXPORT_EXPIRY_DAYS = 1;
+
 /** Per-stage values from cdk.json context (`bagcheck:poc`). */
 export interface PocSettings {
   happyPathStack: string;
@@ -175,6 +178,12 @@ export class BagcheckPocStack extends cdk.Stack {
           expiration: cdk.Duration.days(s.photoExpiryDays),
           noncurrentVersionExpiration: cdk.Duration.days(1),
         },
+        // Report zips (ADR-014) are short-lived copies of photos already kept under photos/.
+        {
+          id: 'ExpireExports',
+          prefix: 'exports/',
+          expiration: cdk.Duration.days(EXPORT_EXPIRY_DAYS),
+        },
       ],
       removalPolicy: destroy,
       autoDeleteObjects: true,
@@ -260,9 +269,12 @@ export class BagcheckPocStack extends cdk.Stack {
         AUTH_LOCAL_SIGNING_KEY: ecs.Secret.fromSecretsManager(signingKey),
       },
     });
-    // Least privilege (SEC-11): objects under photos/ only, plus the key for SSE-KMS.
-    photos.grantPut(apiTask.taskRole, 'photos/*');
-    photos.grantRead(apiTask.taskRole, 'photos/*');
+    // Least privilege (SEC-11): objects under photos/ and exports/ (report zips, ADR-014)
+    // only, plus the key for SSE-KMS.
+    for (const prefix of ['photos/*', 'exports/*']) {
+      photos.grantPut(apiTask.taskRole, prefix);
+      photos.grantRead(apiTask.taskRole, prefix);
+    }
 
     const service = new ecs.FargateService(this, 'Api', {
       serviceName: 'bagcheck-poc-api',
