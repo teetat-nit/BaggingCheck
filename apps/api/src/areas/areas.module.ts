@@ -6,7 +6,7 @@ import { AreasController } from './areas.controller.js';
 /**
  * Area master read side + Area access (M2). Global so any feature module (records, photos,
  * reports, admin) can put @AreaScope(...) on a route without importing this module.
- * Area admin CRUD arrives in M5.
+ * Area admin CRUD is in AdminModule (M5).
  */
 @Global()
 @Module({

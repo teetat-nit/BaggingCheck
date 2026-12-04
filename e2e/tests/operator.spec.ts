@@ -1,38 +1,15 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { expectFitsPhone, OPERATOR, signIn, takePhoto } from './helpers.js';
 
 /**
  * M4 happy path (spec section 14): sign in, new Lot by manual entry, two photos from the
  * in-app camera, compressed + hashed + uploaded straight to S3 (emulator), save v1, success
  * screen with my recent saves, then the Lot opens as existing with its photos served.
  */
-const USER = process.env.E2E_USERNAME ?? 'sb.operator';
-const PASSWORD = process.env.E2E_PASSWORD ?? process.env.SEED_LOCAL_PASSWORD ?? 'BagCheck-dev-2026';
-
-/** Spec section 6 (phones on the line): nothing may make the page scroll sideways. */
-const expectFitsPhone = async (page: Page) => {
-  const { scroll, client } = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
-  }));
-  expect(scroll, 'page is wider than the phone screen').toBeLessThanOrEqual(client);
-};
-
-/** In-app camera: open, shoot once (returns to the Lot screen). */
-const takePhoto = async (page: Page) => {
-  await page.getByRole('button', { name: 'ถ่ายรูป' }).click();
-  const dialog = page.getByRole('dialog', { name: 'ถ่ายรูป' });
-  await expect(dialog.getByText(/กำลังถ่ายให้ Lot/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'ถ่ายรูป' }).click();
-  await expect(dialog).toBeHidden();
-};
-
 test('operator saves a new Lot with two photos', async ({ page }) => {
   const lotNo = `SB-E2E-${Date.now().toString(36).toUpperCase()}`;
 
-  await page.goto('/');
-  await page.getByLabel('ชื่อผู้ใช้').fill(USER);
-  await page.getByLabel('รหัสผ่าน').fill(PASSWORD);
-  await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
+  await signIn(page, OPERATOR);
 
   // One Operator Area: chosen automatically, shown as the top-bar chip.
   await expect(page.getByRole('button', { name: 'เปลี่ยน Area' })).toContainText('SB');

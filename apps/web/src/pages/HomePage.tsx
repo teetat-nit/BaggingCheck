@@ -70,10 +70,20 @@ export const HomePage = () => {
     setHandled((h) => ({ ...h, scan: location.key }));
   }, [location.key]);
 
-  const reportLink = canReport && (
-    <Link className="btn btn-secondary btn-link" to="/report">
-      {t('goToReport')}
-    </Link>
+  const isAdmin = me?.roles.includes('AreaAdmin') ?? false;
+  const reportLink = (canReport || isAdmin) && (
+    <>
+      {canReport && (
+        <Link className="btn btn-secondary btn-link" to="/report">
+          {t('goToReport')}
+        </Link>
+      )}
+      {isAdmin && (
+        <Link className="btn btn-secondary btn-link" to="/admin">
+          {t('goToAdmin')}
+        </Link>
+      )}
+    </>
   );
 
   if (!isOperator) {
