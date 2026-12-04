@@ -42,10 +42,11 @@ describe('test 9: Area master rules', () => {
     );
   });
 
-  it('refuses deleting an Area in use: the API role has no DELETE, and the owner is blocked too', async () => {
+  it('refuses deleting an Area in use, for the API role (ADR-014 grants DELETE) and the owner', async () => {
     await expectDbError(
       asAdmin((c) => c.query('DELETE FROM area WHERE id = $1', [fx.sb.id])),
-      '42501',
+      '23000',
+      /retire it instead/,
     );
     const owner = await connect(urls().migrator);
     try {

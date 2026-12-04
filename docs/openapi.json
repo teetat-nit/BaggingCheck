@@ -28,6 +28,190 @@
         ],
         "type": "object"
       },
+      "AdminAreaDto": {
+        "properties": {
+          "code": {
+            "example": "SB",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lotCount": {
+            "description": "> 0 locks the code and forbids delete",
+            "type": "number"
+          },
+          "maxPhotos": {
+            "type": "number"
+          },
+          "minPhotos": {
+            "type": "number"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameTh": {
+            "type": "string"
+          },
+          "reasonRequiredOnUpdate": {
+            "type": "boolean"
+          },
+          "rulesVersion": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nameTh",
+          "nameEn",
+          "status",
+          "minPhotos",
+          "maxPhotos",
+          "reasonRequiredOnUpdate",
+          "rulesVersion",
+          "lotCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminAreasResponseDto": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAreaDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "areas"
+        ],
+        "type": "object"
+      },
+      "AdminUserDto": {
+        "properties": {
+          "appRoles": {
+            "items": {
+              "enum": [
+                "Operator",
+                "Supervisor",
+                "AreaAdmin",
+                "QaCs"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "username": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "username",
+          "isActive",
+          "appRoles"
+        ],
+        "type": "object"
+      },
+      "AdminUsersResponseDto": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "type": "object"
+      },
+      "AreaAssignmentDto": {
+        "properties": {
+          "assignedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "operator",
+              "supervisor",
+              "area_admin"
+            ],
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "username": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName",
+          "username",
+          "role",
+          "assignedAt"
+        ],
+        "type": "object"
+      },
+      "AreaAssignmentsResponseDto": {
+        "properties": {
+          "areaId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AreaAssignmentDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "areaId",
+          "assignments"
+        ],
+        "type": "object"
+      },
       "AreaRefDto": {
         "properties": {
           "code": {
@@ -68,6 +252,133 @@
           "maxPhotos",
           "reasonRequiredOnUpdate",
           "rulesVersion"
+        ],
+        "type": "object"
+      },
+      "AssignAreaUserDto": {
+        "properties": {
+          "role": {
+            "enum": [
+              "operator",
+              "supervisor"
+            ],
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "role"
+        ],
+        "type": "object"
+      },
+      "AuditChangeDto": {
+        "properties": {
+          "after": {
+            "description": "Any JSON value",
+            "nullable": true,
+            "type": "object"
+          },
+          "before": {
+            "description": "Any JSON value",
+            "nullable": true,
+            "type": "object"
+          },
+          "field": {
+            "example": "max_photos",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "type": "object"
+      },
+      "AuditEntryDto": {
+        "properties": {
+          "action": {
+            "enum": [
+              "insert",
+              "update",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "actor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRefDto"
+              }
+            ],
+            "description": "null = system (seed)",
+            "nullable": true,
+            "type": "object"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AuditChangeDto"
+            },
+            "type": "array"
+          },
+          "entity": {
+            "enum": [
+              "area",
+              "user_area"
+            ],
+            "type": "string"
+          },
+          "entityId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "subject": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRefDto"
+              }
+            ],
+            "description": "Role changes: whose role",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "entity",
+          "entityId",
+          "action",
+          "subject",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "AuditResponseDto": {
+        "properties": {
+          "entries": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
         ],
         "type": "object"
       },
@@ -139,6 +450,87 @@
         "required": [
           "photoId",
           "status"
+        ],
+        "type": "object"
+      },
+      "CreateAreaDto": {
+        "properties": {
+          "code": {
+            "description": "2–10 letters or digits; trimmed, upper-cased",
+            "example": "RP",
+            "type": "string"
+          },
+          "maxPhotos": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "number"
+          },
+          "minPhotos": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "number"
+          },
+          "nameEn": {
+            "example": "Repack",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "nameTh": {
+            "example": "รีแพ็ค",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "reasonRequiredOnUpdate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "nameTh",
+          "nameEn",
+          "minPhotos",
+          "maxPhotos",
+          "reasonRequiredOnUpdate"
+        ],
+        "type": "object"
+      },
+      "ExportRequestDto": {
+        "properties": {
+          "versionNo": {
+            "description": "Defaults to the current version",
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "ExportResponseDto": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileName": {
+            "example": "SB-2026-0001_v3.zip",
+            "type": "string"
+          },
+          "photoCount": {
+            "type": "number"
+          },
+          "url": {
+            "description": "Presigned GET URL of the zip (10 min)",
+            "type": "string"
+          },
+          "versionNo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt",
+          "fileName",
+          "versionNo",
+          "photoCount"
         ],
         "type": "object"
       },
@@ -498,6 +890,44 @@
         ],
         "type": "object"
       },
+      "UpdateAreaDto": {
+        "properties": {
+          "code": {
+            "description": "Refused with AREA_CODE_LOCKED once a Lot uses the Area",
+            "type": "string"
+          },
+          "maxPhotos": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "number"
+          },
+          "minPhotos": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "number"
+          },
+          "nameEn": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "nameTh": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "reasonRequiredOnUpdate": {
+            "type": "boolean"
+          },
+          "status": {
+            "description": "\"retired\" keeps the Area searchable but takes no new evidence",
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UploadInstructionsDto": {
         "properties": {
           "expiresAt": {
@@ -637,6 +1067,102 @@
           "photos"
         ],
         "type": "object"
+      },
+      "VersionHistoryResponseDto": {
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/AreaRefDto"
+          },
+          "currentVersionNo": {
+            "type": "number"
+          },
+          "lotNo": {
+            "example": "SB-2026-0001",
+            "type": "string"
+          },
+          "versions": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/VersionSummaryDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lotNo",
+          "area",
+          "currentVersionNo",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "VersionResponseDto": {
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/AreaRefDto"
+          },
+          "currentVersionNo": {
+            "type": "number"
+          },
+          "lotNo": {
+            "example": "SB-2026-0001",
+            "type": "string"
+          },
+          "urlsExpireAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionDetailDto"
+          }
+        },
+        "required": [
+          "lotNo",
+          "area",
+          "currentVersionNo",
+          "version",
+          "urlsExpireAt"
+        ],
+        "type": "object"
+      },
+      "VersionSummaryDto": {
+        "properties": {
+          "added": {
+            "description": "Photos not in the previous version (all of them for v1)",
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserRefDto"
+          },
+          "photoCount": {
+            "type": "number"
+          },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "removed": {
+            "description": "Photos of the previous version left out",
+            "type": "number"
+          },
+          "versionNo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "versionNo",
+          "createdAt",
+          "createdBy",
+          "photoCount",
+          "added",
+          "removed",
+          "reason"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -655,6 +1181,383 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/admin/areas": {
+      "get": {
+        "operationId": "AdminController_listAreas",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAreasResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Areas I administer, retired ones included",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_createArea",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAreaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAreaDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          },
+          "409": {
+            "description": "AREA_CODE_TAKEN"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an Area (I become its Area admin)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/areas/{id}": {
+      "delete": {
+        "operationId": "AdminController_deleteArea",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          },
+          "409": {
+            "description": "AREA_IN_USE"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an Area no Lot has used (otherwise retire it)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_updateArea",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAreaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAreaDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          },
+          "409": {
+            "description": "AREA_CODE_LOCKED or AREA_CODE_TAKEN"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit names and rules, retire or re-activate; code locked after use",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/areas/{id}/users": {
+      "delete": {
+        "operationId": "AdminController_unassign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "operator",
+                "supervisor"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a user’s Operator or Supervisor role here (idempotent)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "get": {
+        "operationId": "AdminController_listAssignments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaAssignmentsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who has which role in this Area",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminController_assign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignAreaUserDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaAssignmentsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give a user the Operator or Supervisor role here (idempotent)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "operationId": "AdminController_audit",
+        "parameters": [
+          {
+            "description": "Area id (role changes are filed under it)",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default: both",
+            "in": "query",
+            "name": "entity",
+            "required": false,
+            "schema": {
+              "enum": [
+                "area",
+                "user_area"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Audit trail of an Area and its roles, newest first (100)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "AdminController_listUsers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsersResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "FORBIDDEN (no AreaAdmin role) or AREA_MISMATCH"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Users to choose from when assigning roles (no email)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/areas": {
       "get": {
         "operationId": "AreasController_list",
@@ -967,6 +1870,58 @@
         ]
       }
     },
+    "/api/v1/records/{lotNo}/export": {
+      "post": {
+        "operationId": "ReportsController_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot is not in your Areas"
+          },
+          "404": {
+            "description": "LOT_NOT_FOUND, or NOT_FOUND for a missing version"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Zip of one version (current by default); presigned URL (10 min)",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/api/v1/records/{lotNo}/photos/{photoId}:confirm": {
       "post": {
         "operationId": "RecordsController_confirm",
@@ -1067,6 +2022,46 @@
       }
     },
     "/api/v1/records/{lotNo}/versions": {
+      "get": {
+        "operationId": "ReportsController_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionHistoryResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot is not in your Areas"
+          },
+          "404": {
+            "description": "LOT_NOT_FOUND, or NOT_FOUND for a missing version"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revision history, newest first: who, when, +added / −removed",
+        "tags": [
+          "reports"
+        ]
+      },
       "post": {
         "operationId": "RecordsController_save",
         "parameters": [
@@ -1127,6 +2122,56 @@
         "summary": "Save a new immutable version (409 if expectedVersion is stale)",
         "tags": [
           "records"
+        ]
+      }
+    },
+    "/api/v1/records/{lotNo}/versions/{versionNo}": {
+      "get": {
+        "operationId": "ReportsController_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lotNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionNo",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponseDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "AREA_MISMATCH: the Lot is not in your Areas"
+          },
+          "404": {
+            "description": "LOT_NOT_FOUND, or NOT_FOUND for a missing version"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Photos of one version (presigned GET URLs, 10 min)",
+        "tags": [
+          "reports"
         ]
       }
     }
