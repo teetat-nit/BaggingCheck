@@ -91,7 +91,7 @@ test('area admin creates an Area, changes a rule, assigns a user, reads the audi
   await row.getByRole('link', { name: 'ผู้ใช้และสิทธิ์' }).click();
   await expect(page.getByRole('heading', { name: `ผู้ใช้ใน Area ${code}` })).toBeVisible();
   await page.getByLabel('เลือกผู้ใช้').selectOption({ label: `SB supervisor (${SUPERVISOR})` });
-  await page.getByLabel('สิทธิ์').selectOption('supervisor');
+  await page.getByLabel('สิทธิ์', { exact: true }).selectOption('supervisor');
   await page.getByRole('button', { name: 'ให้สิทธิ์' }).click();
   const remove = page.getByRole('button', { name: 'นำออก SB supervisor Supervisor' });
   await remove.click();
