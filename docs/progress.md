@@ -152,6 +152,28 @@ local per ADR-009).
   happy path green against it (`E2E_BASE_URL=http://localhost:5173`), and again after
   `stack:down` + `stack:up`.
 
+## AWS POC inside the Happy Path setup (between M4 and M5)
+
+Decision: [ADR-013](adr/013-poc-on-happy-path-account.md). Plan:
+[poc-aws-deploy-backlog.md](backlog/poc-aws-deploy-backlog.md).
+
+- Stack `Bagcheck-Poc` (`infra/`, CDK, own bootstrap qualifier `bcpoc`) in the current account,
+  ap-southeast-2: API (also serving the web app and the SEC-09 headers) on Fargate on the Happy
+  Path cluster, behind an API Gateway HTTP API (HTTPS) → Happy Path load balancer (listener rule
+  on a secret routing header); RDS for PostgreSQL 16.16 db.t4g.micro in two isolated subnets;
+  private KMS-encrypted photo bucket; generated secrets. Happy Path stacks are not modified.
+- `pnpm poc:deploy` builds, deploys, runs the setup task (bootstrap, migrate, synthetic seed) and
+  smoke-tests; it prints the URL. `pnpm poc:destroy` removes it (ask first).
+- Found on the way: CloudFront needs account verification; Aurora needs a paid-plan account;
+  a `!` rule in `.dockerignore` made CDK hash every `node_modules` file (deploy looked hung);
+  Prisma migrate reads only the first certificate of its CA file (now given the one RDS root);
+  `db:bootstrap` could not re-run without a real superuser (now checks the flags instead).
+- **Verified on AWS 2026-12-04:** setup task green (migrations over verify-full TLS), smoke test
+  green (`/api/v1/health`, `/`, `/lot/SB-2026-0001`), protected routes 401 without sign-in, load
+  balancer returns 404 without the routing header, CSP / HSTS / frame headers present.
+- Still to do by hand: sign in and run the operator flow on real phones (camera, scanner, photo
+  upload to S3); Playwright E2E against the POC URL.
+
 ## Next: M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67)
 
 Search by Lot, gallery, history, version picker, zip download, Admin Area CRUD + rules + user
