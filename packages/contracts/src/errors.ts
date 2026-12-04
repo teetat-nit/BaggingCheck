@@ -12,6 +12,12 @@ export const ErrorCode = {
   FORBIDDEN: 'FORBIDDEN',
   AREA_MISMATCH: 'AREA_MISMATCH',
   AREA_RETIRED: 'AREA_RETIRED',
+  /** Admin: another Area already has this code. */
+  AREA_CODE_TAKEN: 'AREA_CODE_TAKEN',
+  /** Admin: the code is part of photo paths and history once a Lot uses the Area (invariant 5). */
+  AREA_CODE_LOCKED: 'AREA_CODE_LOCKED',
+  /** Admin: an Area in use cannot be deleted; retire it instead (invariant 5). */
+  AREA_IN_USE: 'AREA_IN_USE',
   LOT_NOT_FOUND: 'LOT_NOT_FOUND',
   VERSION_CONFLICT: 'VERSION_CONFLICT',
   RULE_MIN_PHOTOS: 'RULE_MIN_PHOTOS',
