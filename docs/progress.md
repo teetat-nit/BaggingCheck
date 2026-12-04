@@ -174,7 +174,26 @@ Decision: [ADR-013](adr/013-poc-on-happy-path-account.md). Plan:
 - Still to do by hand: sign in and run the operator flow on real phones (camera, scanner, photo
   upload to S3); Playwright E2E against the POC URL.
 
-## Next: M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67)
+## M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67) — in review
 
-Search by Lot, gallery, history, version picker, zip download, Admin Area CRUD + rules + user
-assignment + audit view.
+Decision: [ADR-014](adr/014-report-and-area-admin.md) (any Area admin may create an Area and
+administers it; only operator / supervisor are assignable; delete only an unused Area; zip built
+by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /admin/users`).
+
+| M5 acceptance item | Where                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Search by Lot      | `/report` (shared Lot No. rule); Supervisor sees own Areas, QA / CS all; orange notice for another Area, not-found message    |
+| Gallery            | `/report/:lotNo`: photo grid, full-screen viewer (previous / next, keys); photo URLs refreshed before they expire             |
+| History            | `GET /records/{lotNo}/versions`: newest first, +added / −removed, reason, who and when                                        |
+| Version picker     | tap a history row; `GET /records/{lotNo}/versions/{n}`                                                                        |
+| Zip                | `POST /records/{lotNo}/export` (optional `versionNo`): stored zip + `manifest.csv` in `exports/`, presigned download          |
+| Area CRUD + rules  | `/admin`: list, create, edit (only changed fields sent), retire, delete when unused; code locked once used, with Lot count    |
+| User assignment    | `/admin/areas/:id/users`: assign / remove operator or supervisor; Area admins shown but not removable                         |
+| Audit view         | `/admin/areas/:id/audit`: Area and role changes, field old → new, actor, whose role                                           |
+| Tests              | API unit + `report-admin.int.test.ts` (18, incl. spec tests 3 and 9); web `report-admin.test.tsx`; E2E `report-admin.spec.ts` |
+
+- New error codes `AREA_CODE_TAKEN`, `AREA_CODE_LOCKED`, `AREA_IN_USE` (409). New migration
+  `20261205000000_report_admin` (`GRANT DELETE ON area`); the invariants test now expects the
+  trigger's refusal for the API role too.
+- Report and Admin are lazy chunks (2.8 KB and 3.8 KB gzip); initial JS 124.7 KB gzip.
+- POC: the task role may also read and write `exports/*`; the bucket expires `exports/` after 1 day.
