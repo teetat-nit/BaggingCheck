@@ -27,8 +27,19 @@ export class MemoryObjectStore implements ObjectStore {
     });
   }
 
-  presignGet(key: string): Promise<string> {
-    return Promise.resolve(`memory://get/${key}`);
+  presignGet(key: string, _ttlSeconds?: number, opts: { downloadName?: string } = {}) {
+    const name = opts.downloadName ? `?download=${encodeURIComponent(opts.downloadName)}` : '';
+    return Promise.resolve(`memory://get/${key}${name}`);
+  }
+
+  get(key: string): Promise<Uint8Array | null> {
+    return Promise.resolve(this.objects.get(key)?.body ?? null);
+  }
+
+  put(key: string, body: Uint8Array, contentType: string): Promise<void> {
+    const sha256 = createHash('sha256').update(body).digest('base64');
+    this.objects.set(key, { body, contentType, sha256 });
+    return Promise.resolve();
   }
 
   head(key: string): Promise<StoredObjectInfo | null> {
