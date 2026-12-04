@@ -197,3 +197,7 @@ by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /a
   trigger's refusal for the API role too.
 - Report and Admin are lazy chunks (2.8 KB and 3.8 KB gzip); initial JS 124.7 KB gzip.
 - POC: the task role may also read and write `exports/*`; the bucket expires `exports/` after 1 day.
+- **Deployed to the POC 2026-12-04:** migration `20261205000000_report_admin` applied by the setup
+  task, smoke test green; `/report` and `/admin` pages load, and every new API route answers 401
+  without sign-in. Still to do by hand: sign in as `sb.supervisor` and `sb.areaadmin` on the POC
+  and try the report, zip download and admin screens on a phone.
