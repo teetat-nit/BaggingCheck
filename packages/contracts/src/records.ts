@@ -99,6 +99,53 @@ export const PRESIGN_RATE_LIMIT_PER_MINUTE = 30;
 
 export const MAX_REASON_LENGTH = 500;
 
+/** One row of a Lot's revision history (GET /records/{lotNo}/versions). */
+export interface VersionSummary {
+  versionNo: number;
+  createdAt: string;
+  createdBy: { id: string; displayName: string };
+  photoCount: number;
+  /** Photos in this version that were not in the previous one (all of them for v1). */
+  added: number;
+  /** Photos of the previous version left out of this one. */
+  removed: number;
+  reason: string | null;
+}
+
+/** GET /records/{lotNo}/versions: newest first. */
+export interface VersionHistoryResponse {
+  lotNo: string;
+  area: { id: string; code: string };
+  currentVersionNo: number;
+  versions: VersionSummary[];
+}
+
+/** GET /records/{lotNo}/versions/{n} */
+export interface VersionResponse {
+  lotNo: string;
+  area: { id: string; code: string };
+  currentVersionNo: number;
+  version: VersionDetail;
+  urlsExpireAt: string;
+}
+
+/** POST /records/{lotNo}/export: zip of one version (the current one by default). */
+export interface ExportRequest {
+  versionNo?: number;
+}
+
+export interface ExportResponse {
+  /** Presigned GET URL of the zip (PRESIGN_GET_TTL_SECONDS). Never logged (SEC-14). */
+  url: string;
+  expiresAt: string;
+  fileName: string;
+  versionNo: number;
+  photoCount: number;
+}
+
+/** Exports are short-lived copies: the bucket deletes them after this many days. */
+export const EXPORT_EXPIRY_DAYS = 1;
+
 /** One of my saves, for the success screen (GET /me/recent). */
 export interface RecentSave {
   lotNo: string;
