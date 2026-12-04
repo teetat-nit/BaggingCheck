@@ -25,11 +25,16 @@ export interface ObjectStore {
     upload: { contentType: PhotoContentType; sha256: string },
     ttlSeconds: number,
   ): Promise<PresignedUpload>;
-  presignGet(key: string, ttlSeconds: number): Promise<string>;
+  /** `downloadName` makes the browser save the object under that name (Content-Disposition). */
+  presignGet(key: string, ttlSeconds: number, opts?: { downloadName?: string }): Promise<string>;
   /** null when the object does not exist (yet). */
   head(key: string): Promise<StoredObjectInfo | null>;
   /** The first `length` bytes, or null when the object does not exist. */
   readStart(key: string, length: number): Promise<Uint8Array | null>;
+  /** Whole object, or null when it does not exist. Server-side copies only (zip export). */
+  get(key: string): Promise<Uint8Array | null>;
+  /** Server-written objects (zip export), encrypted like the photos. */
+  put(key: string, body: Uint8Array, contentType: string): Promise<void>;
 }
 
 export const OBJECT_STORE = Symbol('OBJECT_STORE');

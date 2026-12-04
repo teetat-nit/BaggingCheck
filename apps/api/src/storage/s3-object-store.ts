@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   GetObjectCommand,
   HeadObjectCommand,
@@ -80,11 +81,48 @@ export class S3ObjectStore implements ObjectStore {
     return { url, headers: required, expiresAt: new Date(Date.now() + ttlSeconds * 1000) };
   }
 
-  presignGet(key: string, ttlSeconds: number): Promise<string> {
+  presignGet(
+    key: string,
+    ttlSeconds: number,
+    opts: { downloadName?: string } = {},
+  ): Promise<string> {
     return getSignedUrl(
       this.s3,
-      new GetObjectCommand({ Bucket: this.config.photoBucket, Key: key }),
+      new GetObjectCommand({
+        Bucket: this.config.photoBucket,
+        Key: key,
+        ...(opts.downloadName
+          ? { ResponseContentDisposition: contentDisposition(opts.downloadName) }
+          : {}),
+      }),
       { expiresIn: ttlSeconds },
+    );
+  }
+
+  async get(key: string): Promise<Uint8Array | null> {
+    try {
+      const r = await this.s3.send(
+        new GetObjectCommand({ Bucket: this.config.photoBucket, Key: key }),
+      );
+      return r.Body ? await r.Body.transformToByteArray() : new Uint8Array();
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
+  }
+
+  async put(key: string, body: Uint8Array, contentType: string): Promise<void> {
+    await this.s3.send(
+      new PutObjectCommand({
+        Bucket: this.config.photoBucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ChecksumSHA256: createHash('sha256').update(body).digest('base64'),
+        ...(this.config.sseKmsKeyId
+          ? { ServerSideEncryption: 'aws:kms', SSEKMSKeyId: this.config.sseKmsKeyId }
+          : {}),
+      }),
     );
   }
 
@@ -124,6 +162,12 @@ export class S3ObjectStore implements ObjectStore {
     }
   }
 }
+
+/** attachment; filename=... with an ASCII fallback and the RFC 5987 UTF-8 form. */
+export const contentDisposition = (fileName: string): string => {
+  const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+};
 
 const isNotFound = (err: unknown): boolean =>
   err instanceof S3ServiceException &&

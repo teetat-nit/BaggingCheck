@@ -40,7 +40,7 @@ import {
 import { RecordsService } from './records.service.js';
 
 /** Normalises the :lotNo path segment (AreaGuard has already validated it). */
-class LotNoPipe implements PipeTransform<string, string> {
+export class LotNoPipe implements PipeTransform<string, string> {
   transform(value: string): string {
     const parsed = parseLotNo(value);
     if (!parsed.ok) throw new DomainError('VALIDATION_FAILED', 'Invalid Lot No.');

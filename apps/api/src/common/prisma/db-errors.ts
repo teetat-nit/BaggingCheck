@@ -61,6 +61,15 @@ export const isPermissionDenied = (err: unknown): boolean => collectSignals(err)
 export const isSerializationFailure = (err: unknown): boolean =>
   collectSignals(err).codes.has('40001');
 
+/**
+ * SQLSTATE 23000 (raised by area_guard: code locked after first use, Area in use) or 23503
+ * (a foreign key still points at the row). Both mean "in use" for Area master data.
+ */
+export const isIntegrityViolation = (err: unknown): boolean => {
+  const { codes } = collectSignals(err);
+  return codes.has('23000') || codes.has('23503') || codes.has('P2003');
+};
+
 /** Prisma P2002 / SQLSTATE 23505: unique constraint violated. */
 export const isUniqueViolation = (err: unknown): boolean => {
   const { codes } = collectSignals(err);
