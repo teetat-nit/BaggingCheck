@@ -15,6 +15,7 @@ const settings: PocSettings = {
   apiMemoryMiB: 1024,
   photoExpiryDays: 30,
   logRetentionDays: 30,
+  officeHours: { startHour: 8, stopHour: 17, startDays: 'MON-FRI' },
 };
 
 let t: Template;
@@ -181,6 +182,46 @@ describe('BagCheck POC stack', () => {
     expect(policies).not.toContain('"s3:*"');
     expect(policies).toContain('/photos/*');
     expect(policies).toContain('/exports/*');
+  });
+
+  it('starts the database and API on weekdays at 08:00 and stops them every day at 17:00 (Thailand)', () => {
+    const schedules = Object.values(t.findResources('AWS::Scheduler::Schedule')).map((r) => {
+      const p = r.Properties as {
+        ScheduleExpression: string;
+        ScheduleExpressionTimezone: string;
+        State: string;
+        Target: { Arn: unknown; Input: unknown };
+      };
+      expect(p.ScheduleExpressionTimezone).toBe('Asia/Bangkok');
+      expect(p.State).toBe('ENABLED');
+      const action = /aws-sdk:(\w+:\w+)/.exec(JSON.stringify(p.Target.Arn))?.[1] ?? '';
+      const count = /DesiredCount\D+(\d)/.exec(JSON.stringify(p.Target.Input))?.[1] ?? '';
+      return `${p.ScheduleExpression} ${action} ${count}`.trim();
+    });
+    expect(schedules.sort()).toEqual([
+      'cron(0 17 ? * * *) ecs:updateService 0',
+      'cron(0 8 ? * MON-FRI *) rds:startDBInstance',
+      'cron(10 8 ? * MON-FRI *) ecs:updateService 1',
+      'cron(5 17 ? * * *) rds:stopDBInstance',
+    ]);
+  });
+
+  it('lets the schedules touch only the BagCheck service and database', () => {
+    const statements = Object.values(t.findResources('AWS::IAM::Policy'))
+      .flatMap(
+        (r) =>
+          (
+            r.Properties as {
+              PolicyDocument: { Statement: { Action: string | string[]; Resource: unknown }[] };
+            }
+          ).PolicyDocument.Statement,
+      )
+      .filter((s) => /ecs:UpdateService|rds:/.test(JSON.stringify(s.Action)));
+    expect(statements.length).toBeGreaterThan(0);
+    for (const s of statements) {
+      expect(s.Resource).not.toBe('*');
+      expect(JSON.stringify(s.Resource)).toMatch(/Api|Db/);
+    }
   });
 
   it('expires report zips under exports/ after a day (ADR-014)', () => {

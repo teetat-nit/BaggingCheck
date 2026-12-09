@@ -173,6 +173,12 @@ Decision: [ADR-013](adr/013-poc-on-happy-path-account.md). Plan:
   balancer returns 404 without the routing header, CSP / HSTS / frame headers present.
 - Still to do by hand: sign in and run the operator flow on real phones (camera, scanner, photo
   upload to S3); Playwright E2E against the POC URL.
+- **Office hours (2026-12-09):** EventBridge Scheduler starts the database at 08:00 and the API at
+  08:10, Monday to Friday, and stops the API at 17:00 and the database at 17:05 every day
+  (Asia/Bangkok; `infra/lib/office-hours.ts`, `officeHours` in `infra/cdk.json`). Manual override:
+  `pnpm poc:start` / `poc:stop` / `poc:status`; `poc:deploy` starts a stopped POC first. The DB
+  backup window moved to 12:00 Thailand time. Verified on AWS: one-time copies of the deployed
+  schedules (same roles and input) stopped and started the API and database.
 
 ## M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67) — in review
 

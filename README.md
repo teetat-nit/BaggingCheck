@@ -71,8 +71,16 @@ and secrets. Synthetic data only. Needs the AWS CLI signed in (`aws login`), Doc
 pnpm poc:diff        # read-only preview of what a deploy would change
 pnpm poc:deploy      # bootstrap (once), build, deploy, DB setup, smoke test; prints the URL
 pnpm poc:setup       # re-run only the DB setup task (bootstrap, migrations, seed)
+pnpm poc:start       # start the database and API now (outside office hours)
+pnpm poc:stop        # stop them now
+pnpm poc:status      # read-only: is it running?
 pnpm poc:destroy     # remove the BagCheck POC (Happy Path is left as it was)
 ```
+
+**Office hours:** AWS starts the POC Monday to Friday at 08:00 Thailand time (ready at about
+08:15) and stops it every day at 17:00 (EventBridge Scheduler, no PC needed). Change the hours or
+start days under `officeHours` in `infra/cdk.json`, then deploy. After a manual start or a deploy
+in the evening, it runs until the next 17:00 unless you run `pnpm poc:stop`.
 
 Behind Zscaler, set `EXTRA_CA_CERT_FILE` first, as for `pnpm stack:up`. Sign in as
 `sb.operator`; `pnpm poc:deploy` prints the command that reads the seed password from Secrets
