@@ -12,8 +12,10 @@ import { LotPage } from './pages/LotPage.js';
 import { SavedPage } from './pages/SavedPage.js';
 
 // Report and Admin are code-split so Operators never download them (performance budget,
-// spec section 6). Their real screens arrive in M5. The scanner (ZXing) is split too.
+// spec section 6). The scanner (ZXing) is split too.
 const ComingSoon = lazy(() => import('./pages/ComingSoonPage.js'));
+const Report = lazy(() => import('./pages/report/ReportPage.js'));
+const Admin = lazy(() => import('./pages/admin/AdminPage.js'));
 
 const TopBar = () => {
   const { t, i18n } = useTranslation();
@@ -96,7 +98,7 @@ export const App = () => (
             path="/report/*"
             element={
               <RequireAuth roles={['Supervisor', 'QaCs']}>
-                <ComingSoon />
+                <Report />
               </RequireAuth>
             }
           />
@@ -104,7 +106,7 @@ export const App = () => (
             path="/admin/*"
             element={
               <RequireAuth roles={['AreaAdmin']}>
-                <ComingSoon />
+                <Admin />
               </RequireAuth>
             }
           />

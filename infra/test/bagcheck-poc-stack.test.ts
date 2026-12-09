@@ -176,9 +176,20 @@ describe('BagCheck POC stack', () => {
     }
   });
 
-  it('gives the API task S3 access to photos/* only, never s3:*', () => {
+  it('gives the API task S3 access to photos/* and exports/* only, never s3:*', () => {
     const policies = JSON.stringify(t.findResources('AWS::IAM::Policy'));
     expect(policies).not.toContain('"s3:*"');
     expect(policies).toContain('/photos/*');
+    expect(policies).toContain('/exports/*');
+  });
+
+  it('expires report zips under exports/ after a day (ADR-014)', () => {
+    t.hasResourceProperties('AWS::S3::Bucket', {
+      LifecycleConfiguration: {
+        Rules: Match.arrayWith([
+          Match.objectLike({ Prefix: 'exports/', ExpirationInDays: 1, Status: 'Enabled' }),
+        ]),
+      },
+    });
   });
 });
