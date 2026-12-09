@@ -10,6 +10,7 @@ import * as rds from 'aws-cdk-lib/aws-rds';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import type { Construct } from 'constructs';
+import { OfficeHours, type OfficeHoursSettings } from './office-hours.js';
 
 /** Same as EXPORT_EXPIRY_DAYS in @bagcheck/contracts (report zips, ADR-014). */
 const EXPORT_EXPIRY_DAYS = 1;
@@ -25,6 +26,8 @@ export interface PocSettings {
   apiMemoryMiB: number;
   photoExpiryDays: number;
   logRetentionDays: number;
+  /** The database and API run only in these hours (Thailand time). */
+  officeHours: OfficeHoursSettings;
 }
 
 /**
@@ -154,6 +157,10 @@ export class BagcheckPocStack extends cdk.Stack {
       storageEncrypted: true,
       storageEncryptionKey: key,
       backupRetention: cdk.Duration.days(1),
+      // UTC; 12:00-12:30 in Thailand. A stopped database gets no backups, so this must be inside
+      // office hours. The maintenance window is left alone: CloudFormation may replace the
+      // database (and lose its data) to change it.
+      preferredBackupWindow: '05:00-05:30',
       deleteAutomatedBackups: true,
       deletionProtection: false,
       removalPolicy: destroy,
@@ -310,6 +317,14 @@ export class BagcheckPocStack extends cdk.Stack {
       // traffic never matches, so its routing is unchanged.
       conditions: [elbv2.ListenerCondition.httpHeader(ORIGIN_HEADER, [originKeyValue])],
       action: elbv2.ListenerAction.forward([targetGroup]),
+    });
+
+    // ---- Off outside office hours ---------------------------------------------------------
+    new OfficeHours(this, 'OfficeHours', {
+      settings: s.officeHours,
+      cluster: hp.cluster,
+      service,
+      db,
     });
 
     // ---- One-off setup task: DB bootstrap, migrations, synthetic seed --------------------
