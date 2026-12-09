@@ -78,9 +78,13 @@ Account-specific IDs are read from AWS at deploy time and are never committed.
 
 - BagCheck can be shown on real phones over HTTPS now. Removing it is `pnpm poc:destroy` (after
   asking), which leaves Happy Path as it was.
-- The Fargate task and the database run 24/7 (about USD 30–40/month for Fargate; the
-  db.t4g.micro is within the Free Tier allowance while it lasts). No auto-pause: run
-  `pnpm poc:destroy` when the POC is not needed.
+- The Fargate task and the database run from 08:00 to 17:00 Thailand time, Monday to Friday (added
+  2026-12-09). Four EventBridge Scheduler schedules call ECS and RDS directly
+  (`infra/lib/office-hours.ts`); their roles may touch only BagCheck's service and database. That
+  cuts the running hours from 168 to about 45 a week (24/7 was about USD 30–40/month for Fargate).
+  Outside those hours the URL answers 503. Storage, KMS and secrets still bill, and the Happy Path
+  NAT gateway and load balancer are not touched. The daily backup runs at midday, as a
+  stopped database gets none. `pnpm poc:start` / `poc:stop` override by hand.
 - A Happy Path redeploy that replaces its load balancer, listener or security group would drop
   BagCheck's rule. Redeploying BagCheck adds it back.
 - The full plan ([deploy-pipeline-backlog.md](../backlog/deploy-pipeline-backlog.md)) still applies

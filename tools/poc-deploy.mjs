@@ -5,6 +5,9 @@
 //   pnpm poc:deploy -- --yes        # same, without CDK's approval prompt
 //   pnpm poc:diff                   # read-only preview of what a deploy would change
 //   pnpm poc:setup                  # re-run only the DB setup task
+//   pnpm poc:start                  # start the database and API now (outside 08:00-17:00)
+//   pnpm poc:stop                   # stop them now; the schedule starts them again on the next weekday
+//   pnpm poc:status                 # read-only: is it running?
 //   pnpm poc:destroy                # remove the BagCheck POC stack (Happy Path is untouched)
 // Behind Zscaler: set EXTRA_CA_CERT_FILE first (see README), as for pnpm stack:up.
 // Nothing account-specific is written to the repo: IDs are read from AWS on every run.
@@ -193,6 +196,48 @@ const runSetup = (o) => {
   if (exit !== 0) fail(`setup task failed (exit ${exit}, ${task.stoppedReason ?? ''})`);
 };
 
+// ---- Office hours (infra/lib/office-hours.ts does this on a schedule, in AWS) --------------
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+const dbId = () => {
+  const r = aws(['cloudformation', 'describe-stack-resources', '--stack-name', STACK]);
+  const db = r.StackResources.find((x) => x.ResourceType === 'AWS::RDS::DBInstance');
+  if (!db?.PhysicalResourceId) fail(`${STACK} has no database`);
+  return db.PhysicalResourceId;
+};
+const dbStatus = (id) =>
+  aws(['rds', 'describe-db-instances', '--db-instance-identifier', id]).DBInstances[0]
+    .DBInstanceStatus;
+const scaleApi = (o, count) =>
+  aws([
+    'ecs',
+    'update-service',
+    '--cluster',
+    o.ClusterName,
+    '--service',
+    o.ServiceName,
+    '--desired-count',
+    String(count),
+  ]);
+
+/** Starts the database if it is stopped, waits for it, then starts the API. */
+const startAll = async () => {
+  const id = dbId();
+  step('Starting the database (about 5 to 10 minutes if it was stopped)');
+  let last = '';
+  for (let i = 0; ; i++) {
+    const status = dbStatus(id);
+    if (status !== last) console.log(`  database: ${status}`);
+    last = status;
+    if (status === 'available') break;
+    if (i >= 120) fail('the database is not available after 30 minutes');
+    if (status === 'stopped') aws(['rds', 'start-db-instance', '--db-instance-identifier', id]);
+    await sleep(15_000);
+  }
+  step('Starting the API');
+  scaleApi(outputs(), 1);
+};
+
 const smoke = async (url) => {
   step(`Smoke test ${url}`);
   for (const path of ['/api/v1/health', '/', '/lot/SB-2026-0001']) {
@@ -240,6 +285,10 @@ const deploy = async () => {
     aws(['cloudformation', 'wait', 'stack-delete-complete', '--stack-name', STACK]);
   }
 
+  // Outside office hours the database is stopped: an update and the setup task both need it.
+  if (['CREATE_COMPLETE', 'UPDATE_COMPLETE'].includes(prev?.Stacks?.[0]?.StackStatus))
+    await startAll();
+
   step(`Deploying ${STACK} (the API image builds locally the first time: several minutes)`);
   cdk(['deploy', STACK, ...ctx, '--require-approval', yes ? 'never' : 'broadening']);
 
@@ -265,6 +314,39 @@ const commands = {
     identity();
     runSetup(outputs());
   },
+  start: async () => {
+    identity();
+    await startAll();
+    const { Url } = outputs();
+    await smoke(Url);
+    console.log(`\n✓ BagCheck POC is up: ${Url} (the schedule stops it at the next 17:00)`);
+  },
+  stop: () => {
+    identity();
+    scaleApi(outputs(), 0);
+    const id = dbId();
+    const status = dbStatus(id);
+    if (status === 'available') aws(['rds', 'stop-db-instance', '--db-instance-identifier', id]);
+    else if (!['stopping', 'stopped'].includes(status))
+      fail(`API stopped, but the database is "${status}" and cannot stop yet: try again later`);
+    console.log(
+      '✓ API and database are stopping (the schedule starts them on the next weekday at 08:00)',
+    );
+  },
+  status: () => {
+    identity();
+    const o = outputs();
+    const s = aws([
+      'ecs',
+      'describe-services',
+      '--cluster',
+      o.ClusterName,
+      '--services',
+      o.ServiceName,
+    ]).services[0];
+    console.log(`database: ${dbStatus(dbId())}`);
+    console.log(`API:      ${s.runningCount} running, ${s.desiredCount} wanted`);
+  },
   destroy: () => {
     identity();
     const ctx = Object.entries(happyPath()).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
@@ -276,7 +358,9 @@ const commands = {
 };
 const cmd = commands[args.find((a) => !a.startsWith('-')) ?? ''];
 if (!cmd) {
-  console.error('usage: node tools/poc-deploy.mjs deploy|diff|setup|destroy [--yes]');
+  console.error(
+    'usage: node tools/poc-deploy.mjs deploy|diff|setup|start|stop|status|destroy [--yes]',
+  );
   process.exit(2);
 }
 await cmd();
