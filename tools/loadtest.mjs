@@ -227,7 +227,9 @@ const runK6 = () => {
   // k6 trusts the system CAs plus the extra ones (Go reads SSL_CERT_FILE on Linux).
   const script = `cat /etc/ssl/certs/ca-certificates.crt ${cas.join(' ')} > /tmp/ca.pem && SSL_CERT_FILE=/tmp/ca.pem exec k6 "$@"`;
 
-  console.log(`k6 ${test} / ${workloadName} (scale ${scale}) → ${env.BASE_URL}`);
+  // Log only scheme + host: a URL from the command line could carry user:password@.
+  const shownTarget = new URL(String(env.BASE_URL)).origin;
+  console.log(`k6 ${test} / ${workloadName} (scale ${scale}) → ${shownTarget}`);
   const r = docker(
     [
       'run',
