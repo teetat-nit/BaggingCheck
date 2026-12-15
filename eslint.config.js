@@ -25,7 +25,21 @@ export default [
   ...nodeScriptConfig(['**/*.mjs', '**/*.js']),
   {
     // CLI scripts print progress to stdout; app code must use the structured logger.
-    files: ['apps/api/prisma/seed.ts', 'apps/api/scripts/**', 'apps/web/scripts/**', 'tools/**'],
+    files: [
+      'apps/api/prisma/seed.ts',
+      'apps/api/prisma/seed-loadtest.ts',
+      'apps/api/scripts/**',
+      'apps/web/scripts/**',
+      'tools/**',
+      'loadtest/**',
+    ],
     rules: { 'no-console': 'off' },
+  },
+  {
+    // k6 scripts (docs/load-testing.md) run in k6's JavaScript runtime, not in Node.
+    files: ['loadtest/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
   },
 ];

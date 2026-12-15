@@ -16,6 +16,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:loadtest": "tsx prisma/seed-loadtest.ts",
     "db:generate": "prisma generate",
     "s3:setup": "tsx --env-file-if-exists=.env scripts/s3-setup.ts",
     "user:create": "tsx scripts/create-local-user.ts",

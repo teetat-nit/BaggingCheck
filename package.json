@@ -37,7 +37,9 @@
     "poc:destroy": "node tools/poc-deploy.mjs destroy",
     "emulator:up": "bash tools/aws-emulator/emulator.sh up",
     "emulator:down": "bash tools/aws-emulator/emulator.sh down",
-    "openapi:update": "pnpm --filter @bagcheck/api openapi:update"
+    "openapi:update": "pnpm --filter @bagcheck/api openapi:update",
+    "loadtest": "node tools/loadtest.mjs run",
+    "loadtest:seed": "node tools/loadtest.mjs seed"
   },
   "devDependencies": {
     "@bagcheck/config": "workspace:*",

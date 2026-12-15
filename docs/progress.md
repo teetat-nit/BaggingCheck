@@ -207,3 +207,20 @@ by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /a
   task, smoke test green; `/report` and `/admin` pages load, and every new API route answers 401
   without sign-in. Still to do by hand: sign in as `sb.supervisor` and `sb.areaadmin` on the POC
   and try the report, zip download and admin screens on a phone.
+
+## Load test suite (BC-35, ahead of M7)
+
+- k6 suite in `loadtest/` (guide: [load-testing.md](load-testing.md)), run from the pinned
+  `grafana/k6` image by `tools/loadtest.mjs` (`pnpm loadtest <test>`). Workload levels poc,
+  pilot, rollout (SPEC target), factory (P4) and future (P5) live in `loadtest/workloads.json`;
+  `--scale` and env overrides cover growth beyond them. Tests: smoke, load, stress, spike, soak,
+  breakpoint. Thresholds are the SPEC section 8 p95 targets.
+- `pnpm loadtest:seed` (`apps/api/prisma/seed-loadtest.ts`): `lt.*` users per role spread over
+  the Areas, extra Areas `LT05`+ for larger levels, and bulk-preloaded Lots (`P{AREA}-…`) for
+  the 1M-record report target. POC: `node tools/poc-deploy.mjs seed-loadtest` (one-off ECS task;
+  needs a `poc:deploy` first so the image has the script).
+- **Verified locally 2026-12-14** (`pnpm stack:up`, workload poc): smoke, 1-minute load and
+  spike all PASS, with 0% failed requests. The run covered photos really uploaded to S3 (AWS
+  Emulator), the 409 race and the export. Found on the way: preloaded photos dated "now" counted
+  against the presign limit of 30 per user per minute, so they now take their Lot's date.
+- Still to do: run on the POC (ask first), and the rollout sign-off in Test with 1M records (M7).

@@ -5,6 +5,7 @@
 //   pnpm poc:deploy -- --yes        # same, without CDK's approval prompt
 //   pnpm poc:diff                   # read-only preview of what a deploy would change
 //   pnpm poc:setup                  # re-run only the DB setup task
+//   pnpm loadtest:seed -- --target poc   # load-test users + Lots (runs `seed-loadtest` here)
 //   pnpm poc:start                  # start the database and API now (outside 08:00-17:00)
 //   pnpm poc:stop                   # stop them now; the schedule starts them again on the next weekday
 //   pnpm poc:status                 # read-only: is it running?
@@ -137,9 +138,27 @@ const outputs = () => {
   return Object.fromEntries((s.Outputs ?? []).map((o) => [o.OutputKey, o.OutputValue]));
 };
 
-const runSetup = (o) => {
-  step('Running the DB setup task (bootstrap, migrations, synthetic seed)');
+/**
+ * Runs the one-off setup task and prints its log. `override` swaps the command (and adds env
+ * vars) for other one-off jobs on the same image, such as the load-test seed.
+ */
+const runSetup = (o, override) => {
+  step(override?.title ?? 'Running the DB setup task (bootstrap, migrations, synthetic seed)');
   const net = `awsvpcConfiguration={subnets=[${o.PrivateSubnetIds}],securityGroups=[${o.AppSecurityGroupId}],assignPublicIp=DISABLED}`;
+  const overrides = override
+    ? [
+        '--overrides',
+        JSON.stringify({
+          containerOverrides: [
+            {
+              name: 'setup',
+              command: override.command,
+              environment: Object.entries(override.env).map(([name, value]) => ({ name, value })),
+            },
+          ],
+        }),
+      ]
+    : [];
   const started = aws([
     'ecs',
     'run-task',
@@ -151,6 +170,7 @@ const runSetup = (o) => {
     'FARGATE',
     '--network-configuration',
     net,
+    ...overrides,
   ]);
   const taskArn = started.tasks?.[0]?.taskArn;
   if (!taskArn) fail(`setup task did not start: ${JSON.stringify(started.failures)}`);
@@ -314,6 +334,21 @@ const commands = {
     identity();
     runSetup(outputs());
   },
+  // Load-test users and preloaded Lots (docs/load-testing.md). Sizes come from the
+  // LOADTEST_* / LT_* env vars that tools/loadtest.mjs sets; needs an image with the script.
+  'seed-loadtest': () => {
+    identity();
+    const env = Object.fromEntries(
+      ['LOADTEST_AREAS', 'LT_OPERATORS', 'LT_SUPERVISORS', 'LT_QA', 'LOADTEST_LOTS_PER_AREA']
+        .filter((k) => process.env[k] !== undefined)
+        .map((k) => [k, process.env[k]]),
+    );
+    runSetup(outputs(), {
+      title: `Running the load-test seed task (${JSON.stringify(env)})`,
+      command: ['sh', '/app/infra/docker/seed-loadtest.sh'],
+      env,
+    });
+  },
   start: async () => {
     identity();
     await startAll();
@@ -359,7 +394,7 @@ const commands = {
 const cmd = commands[args.find((a) => !a.startsWith('-')) ?? ''];
 if (!cmd) {
   console.error(
-    'usage: node tools/poc-deploy.mjs deploy|diff|setup|start|stop|status|destroy [--yes]',
+    'usage: node tools/poc-deploy.mjs deploy|diff|setup|seed-loadtest|start|stop|status|destroy [--yes]',
   );
   process.exit(2);
 }

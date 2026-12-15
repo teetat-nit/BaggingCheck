@@ -43,6 +43,16 @@ const up = () => {
   }
   if (docker('up', '--build', '--detach', '--wait', '--wait-timeout', '600') !== 0) {
     docker('logs', '--tail', '50', 'setup', 'api', 'web', 'emulator');
+    if (!extra) {
+      // Most common cause on office networks: the build's downloads fail TLS checks
+      // ("unable to get local issuer certificate") behind a TLS-inspecting proxy.
+      console.error(
+        '\nIf the build failed with "unable to get local issuer certificate", you are behind a\n' +
+          'TLS-inspecting proxy (e.g. Zscaler). Set EXTRA_CA_CERT_FILE to its root CA and retry:\n' +
+          '  PowerShell: $env:EXTRA_CA_CERT_FILE="$HOME\\certs\\zscaler-root.pem"; pnpm stack:up\n' +
+          '  bash:       EXTRA_CA_CERT_FILE=$HOME/certs/zscaler-root.pem pnpm stack:up',
+      );
+    }
     return 1;
   }
   console.log('BagCheck is up: http://localhost:5173  (API http://localhost:3000/api/v1/health)');

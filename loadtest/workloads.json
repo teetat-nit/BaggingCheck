@@ -1,0 +1,68 @@
+{
+  "$comment": "Workload levels for the BagCheck load test (docs/load-testing.md). Volumes come from SPEC section 8 and docs/cost-estimate.md section 2. P4/P5 Area counts and volumes are placeholders until Ops gives the real warehouse list: change them here (or override with env vars), never in the scripts.",
+  "poc": {
+    "phase": "POC (ADR-013, synthetic data)",
+    "areas": 4,
+    "lotsPerDay": 50,
+    "activeHours": 9,
+    "peakFactor": 3,
+    "peakUsers": 10,
+    "readsPerSave": 0.5,
+    "exportsPerSave": 0.05,
+    "externalViewsPerDay": 0,
+    "preloadLotsPerArea": 1000,
+    "users": { "operators": 8, "supervisors": 4, "qa": 2 }
+  },
+  "pilot": {
+    "phase": "P1 pilot: one line, 20 users",
+    "areas": 4,
+    "lotsPerDay": 100,
+    "activeHours": 9,
+    "peakFactor": 3,
+    "peakUsers": 10,
+    "readsPerSave": 0.5,
+    "exportsPerSave": 0.05,
+    "externalViewsPerDay": 0,
+    "preloadLotsPerArea": 25000,
+    "users": { "operators": 12, "supervisors": 4, "qa": 2 }
+  },
+  "rollout": {
+    "phase": "P2-P3: 4 Areas, 2 shifts, 200 users (SPEC design target, BC-35)",
+    "areas": 4,
+    "lotsPerDay": 1000,
+    "activeHours": 16,
+    "peakFactor": 3,
+    "peakUsers": 100,
+    "readsPerSave": 0.5,
+    "exportsPerSave": 0.05,
+    "externalViewsPerDay": 0,
+    "preloadLotsPerArea": 250000,
+    "users": { "operators": 100, "supervisors": 20, "qa": 10 }
+  },
+  "factory": {
+    "phase": "P4: all factories and warehouses, 24/7, 600 users (placeholder volumes)",
+    "areas": 12,
+    "lotsPerDay": 3000,
+    "activeHours": 24,
+    "peakFactor": 3,
+    "peakUsers": 300,
+    "readsPerSave": 0.5,
+    "exportsPerSave": 0.05,
+    "externalViewsPerDay": 0,
+    "preloadLotsPerArea": 275000,
+    "users": { "operators": 300, "supervisors": 36, "qa": 20 }
+  },
+  "future": {
+    "phase": "P5: P4 plus 1,000 external read-only users (customers, stakeholders)",
+    "areas": 12,
+    "lotsPerDay": 3000,
+    "activeHours": 24,
+    "peakFactor": 3,
+    "peakUsers": 350,
+    "readsPerSave": 0.5,
+    "exportsPerSave": 0.05,
+    "externalViewsPerDay": 1350,
+    "preloadLotsPerArea": 275000,
+    "users": { "operators": 300, "supervisors": 36, "qa": 70 }
+  }
+}
