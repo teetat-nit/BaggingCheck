@@ -39,6 +39,7 @@ pnpm test:e2e            # Playwright happy path on the local stack (ADR-012)
 pnpm openapi:update      # after an API change: regenerate docs/openapi.json (CI checks drift)
 pnpm build               # includes the web 250 KB gzip budget check
 pnpm poc:diff / poc:deploy / poc:destroy   # AWS POC on the Happy Path setup (ADR-013); ask first
+pnpm loadtest:seed && pnpm loadtest smoke  # k6 load test (docs/load-testing.md); non-local: ask first
 ```
 
 ## Layout
@@ -57,5 +58,7 @@ pnpm poc:diff / poc:deploy / poc:destroy   # AWS POC on the Happy Path setup (AD
   (S3 or in-memory). Photo bytes never pass through the API.
 - `packages/contracts` — error codes, roles, Lot No. rule, photo limits: shared by web + API.
 - `packages/config` — ESLint / TS / Prettier presets.
+- `loadtest` — k6 suite (BC-35): `workloads.json` levels poc → future, journeys in `bagcheck.js`;
+  run by `tools/loadtest.mjs`; users and preloaded Lots from `apps/api/prisma/seed-loadtest.ts`.
 - `infra` — AWS CDK app. POC stack `Bagcheck-Poc` (ADR-013) on the Happy Path VPC, cluster and load
   balancer; deployed by `tools/poc-deploy.mjs`. Never modify the Happy Path stacks.

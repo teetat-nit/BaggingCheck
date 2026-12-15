@@ -5,6 +5,10 @@ line. Monthly USD figures come from the BC-55 estimate for ap-southeast-7. Until
 file lists the planned resources and the rule that keeps each one cheap.
 Update it in the same PR as any infra change.
 
+Monthly estimate, budget proposal and growth forecast (serverless, Thailand prices, pilot to all warehouses
+and external users):
+[cost-estimate.md](cost-estimate.md).
+
 Cost priority: see [ADR-000](adr/000-well-architected-priorities.md) (Cost 40% weight).
 
 | Resource                         | Env         | Size / setting (planned, M6)                                                 | Cost rule                                              | Pricing Calculator line |
