@@ -180,7 +180,7 @@ Decision: [ADR-013](adr/013-poc-on-happy-path-account.md). Plan:
   backup window moved to 12:00 Thailand time. Verified on AWS: one-time copies of the deployed
   schedules (same roles and input) stopped and started the API and database.
 
-## M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67) — in review
+## M5 — Report and Admin (BC-27, BC-28, BC-29, BC-31, BC-61, BC-66, BC-67) — done (CI green, PR #9)
 
 Decision: [ADR-014](adr/014-report-and-area-admin.md) (any Area admin may create an Area and
 administers it; only operator / supervisor are assignable; delete only an unused Area; zip built
@@ -205,8 +205,10 @@ by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /a
 - POC: the task role may also read and write `exports/*`; the bucket expires `exports/` after 1 day.
 - **Deployed to the POC 2026-12-04:** migration `20261205000000_report_admin` applied by the setup
   task, smoke test green; `/report` and `/admin` pages load, and every new API route answers 401
-  without sign-in. Still to do by hand: sign in as `sb.supervisor` and `sb.areaadmin` on the POC
-  and try the report, zip download and admin screens on a phone.
+  without sign-in.
+- **Checked by hand on the POC 2026-12-15 (phone):** `sb.supervisor`: search, gallery, history,
+  version picker, zip download (photos + `manifest.csv`), other-Area notice. `sb.areaadmin`: create
+  an Area, edit its rules, assign and remove a user, audit view, delete the unused Area. All OK.
 
 ## Load test suite (BC-35, ahead of M7)
 
