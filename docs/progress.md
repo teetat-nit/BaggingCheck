@@ -259,6 +259,8 @@ by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /a
   GetObject, HeadObject and PutObject (with or without the app key) are refused by the bucket
   policy; an unsigned GET is 403; the policy status is not public. Listing object names stays
   possible for admins (keys hold Lot No. and a UUID, no personal data).
-- Found: the account-level S3 Block Public Access is not configured (shared Happy Path account);
-  turning it on is for GC IT to decide. For Prod (M6): CloudTrail data events on the photo bucket,
-  sign the exact file size into the upload URL, decide on S3 Object Lock for evidence.
+- **Account-level S3 Block Public Access turned on 2026-12-16** (all four settings) on the shared
+  POC account, after checking that its 3 buckets were already private with no website hosting.
+  The POC still serves photos on presigned URLs afterwards.
+- For Prod (M6): the same account setting in each BagCheck account, CloudTrail data events on the
+  photo bucket, sign the exact file size into the upload URL, decide on S3 Object Lock for evidence.
