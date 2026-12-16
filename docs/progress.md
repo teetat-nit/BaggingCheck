@@ -225,4 +225,23 @@ by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /a
   spike all PASS, with 0% failed requests. The run covered photos really uploaded to S3 (AWS
   Emulator), the 409 race and the export. Found on the way: preloaded photos dated "now" counted
   against the presign limit of 30 per user per minute, so they now take their Lot's date.
-- Still to do: run on the POC (ask first), and the rollout sign-off in Test with 1M records (M7).
+- **Run on the POC 2026-12-16** (workload poc, k6 on a PC in Bangkok through Zscaler, POC in
+  Sydney): new image deployed (the first ECR push timed out; the retry passed), `seed-loadtest`
+  created 14 users and 4,000 Lots. Smoke: all journeys work, 0% failed. Load (10 min at POC
+  peak, 629 requests, up to 16 VUs): 0.16% failed (1 lookup that never reached the API), 99.8%
+  checks. k6 marked lookup (327 ms), presign (351 ms) and recent (304 ms) over target, but the
+  API's own logs (`latencyMs`) show p95 lookup 20 ms, presign 81 ms, confirm 144 ms, save 55 ms,
+  recent 65 ms, reports 8–12 ms, login 808 ms: the gap is 150–300 ms of network from Bangkok to
+  Sydney. Peak use: API CPU 11%, memory 12%, DB CPU 10%, 3 DB connections; no 5xx.
+- Lesson: SPEC p95 targets must be measured from inside the Region (the M7 run in Test), or
+  read from the API logs. A k6 run from the office only checks that the journeys work.
+- POC data reset afterwards with the new `node tools/poc-deploy.mjs reset-db --yes`: drops the
+  database (append-only triggers stay on), then bootstrap, migrations and the demo seed.
+- Still to do: the rollout sign-off in Test with 1M records, k6 run inside the Region (M7).
+
+## Cloud budget proposal
+
+- [budget-proposal.md](budget-proposal.md) (for approval by the C-IT manager, Finance and GC IT):
+  USD 300 a month across all environments (Prod 200, Dev 50, Test 50), USD 3,600 for year 1;
+  expected year-1 spend USD 1,500–2,300. AWS Budgets per environment with alerts at 50 / 80 /
+  100% and forecast, Cost Anomaly Detection, change rules and a setup checklist.
