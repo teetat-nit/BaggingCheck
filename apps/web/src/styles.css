@@ -1,16 +1,55 @@
 /* Shop-floor UI (spec section 6): >= 44 px touch targets, glove-friendly buttons, high
    contrast for bright light (WCAG 2.1 AA). No UI framework yet: keeps the initial bundle
-   far below the 250 KB budget. */
+   far below the 250 KB budget.
+
+   Visual language: dark navy with a diagonal blue gradient band, raised gradient cards with a
+   hairline light edge, gradient primary buttons (inspired by the Figma community file
+   "Online Bike Shopping App"). Changed for the shop floor: cards are opaque (not see-through
+   glass) and every text colour passes WCAG AA on the surface it sits on; buttons stay 56 px
+   and the base font 18 px; semantic warning, error and success colours stay distinct. */
 :root {
-  --brand: #0f4c81;
-  --brand-ink: #ffffff;
-  --ink: #111827;
-  --muted: #4b5563;
-  --error: #b91c1c;
-  --warn-bg: #fef3c7;
-  --warn-ink: #78350f;
-  --radius: 12px;
+  color-scheme: dark;
+  /* Surfaces */
+  --page: #242c3b;
+  --page-deep: #1b2230;
+  --surface: #2a3245;
+  --surface-top: #353f54;
+  --surface-bottom: #222834;
+  --field: #1b2230;
+  /* Accent: cyan to indigo. --accent-ink is the readable text tint on dark surfaces. */
+  --accent-1: #34c8e8;
+  --accent-2: #4e4af2;
+  --accent-ink: #7dd8f5;
+  --accent-soft: #24425a;
+  --accent-soft-ink: #8fe3f8;
+  --grad-accent: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+  /* Darker start, so white button text keeps 4.5:1 across the whole gradient. */
+  --grad-button: linear-gradient(135deg, #1670b3 0%, #4b4ced 100%);
+  --grad-card: linear-gradient(160deg, var(--surface-top) 0%, var(--surface-bottom) 100%);
+  --grad-raised: linear-gradient(160deg, #363e51 0%, #191e26 100%);
+  /* Text */
+  --ink: #ffffff;
+  --ink-2: #e7ebf3;
+  --ink-3: #d3d9e4;
+  --muted: #c3cad8;
+  --muted-2: #9aa4b8;
+  /* Lines */
+  --edge: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: #4a5468;
+  /* Semantic */
+  --error: #ffb3b3;
+  --error-solid: #c62828;
+  --success: #1e7a4c;
+  --warn-bg: #3d2e14;
+  --warn-ink: #ffd38a;
+  --warn-edge: #f59e0b;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --shadow-card: 0 12px 28px rgba(8, 12, 20, 0.45);
+  --shadow-raised: 0 8px 18px rgba(8, 12, 20, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   font-family:
+    'Inter',
     'Noto Sans Thai',
     'Sarabun',
     system-ui,
@@ -20,7 +59,7 @@
   font-size: 18px;
   line-height: 1.5;
   color: var(--ink);
-  background: #ffffff;
+  background: var(--page-deep);
 }
 
 * {
@@ -31,20 +70,387 @@ body {
   margin: 0;
 }
 
+/* The page: navy, with the decorative diagonal gradient band behind the content. */
 .app {
+  position: relative;
+  isolation: isolate;
   max-width: 560px;
   margin: 0 auto;
   min-height: 100dvh;
+  background: var(--page);
+  overflow-x: hidden;
+}
+
+.app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  max-width: 560px;
+  margin: 0 auto;
+  pointer-events: none;
+  /* Deep blue at 55%: white, muted, link and error text all keep AA on top of it. */
+  background: var(--grad-button);
+  opacity: 0.55;
+  clip-path: polygon(100% 22%, 100% 100%, 0 100%, 0 88%, 62% 48%);
+}
+
+/* Header: brand on the left, one account button on the right; operators get the work-Area
+   bar under it. Sticky together, so the Area is always in view while working. */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgba(36, 44, 59, 0.97);
+  border-bottom: 1px solid var(--edge);
+  box-shadow: 0 6px 18px rgba(8, 12, 20, 0.35);
 }
 
 .topbar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
-  padding: 0 16px;
-  background: var(--brand);
-  color: var(--brand-ink);
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 16px;
+  color: var(--ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand img {
+  border-radius: 9px;
+}
+
+.brand strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.icon {
+  flex: none;
+}
+
+/* Account button: avatar + name + role, opens the account panel. */
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  max-width: 15rem;
+  padding: 4px 10px 4px 4px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: var(--grad-raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+}
+
+.account-button[aria-expanded='true'] {
+  border-color: var(--accent-1);
+}
+
+.account-button[aria-expanded='true'] > .icon {
+  transform: rotate(180deg);
+}
+
+.avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  color: #ffffff;
+  background: var(--grad-button);
+  border-radius: 50%;
+}
+
+.avatar-lg {
+  width: 48px;
+  height: 48px;
+}
+
+.account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.account-name,
+.account-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.account-role {
+  font-size: 0.72rem;
+  color: var(--accent-ink);
+}
+
+/* Account panel: everything about "me" in one card. */
+.account-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(330px, calc(100vw - 24px));
+  padding: 16px;
+  background: var(--grad-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-head-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.account-head-provider {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.account-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-soft-ink);
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.account-section-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Thai / English segmented switch. */
+.lang-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  color: var(--muted);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.lang-switch button {
+  flex: 1;
+  min-width: 64px;
+  min-height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lang-switch button[aria-pressed='true'] {
+  color: #ffffff;
+  background: var(--grad-button);
+}
+
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  background: var(--grad-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.menu-item .icon {
+  color: var(--accent-ink);
+}
+
+.menu-item-danger,
+.menu-item-danger .icon {
+  color: var(--error);
+}
+
+.menu-item-danger {
+  border-color: rgba(255, 179, 179, 0.35);
+}
+
+/* Account button and panel: hover / keyboard focus / press feedback, same language as the
+   Area bar. Sign out turns solid red with white text (5.6:1) so it reads as "careful". */
+.account-button,
+.account-button > .icon,
+.menu-item,
+.menu-item .icon,
+.lang-switch button {
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.account-button:focus-visible,
+.account-button:active {
+  background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+  border-color: var(--accent-1);
+  box-shadow:
+    0 0 0 3px rgba(52, 200, 232, 0.28),
+    var(--shadow-raised);
+}
+
+.account-button:active,
+.menu-item:active,
+.lang-switch button:active {
+  transform: scale(0.97);
+}
+
+.menu-item:focus-visible,
+.menu-item:active {
+  background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+  border-color: var(--accent-1);
+}
+
+.menu-item:focus-visible .icon,
+.menu-item:active .icon {
+  color: var(--accent-1);
+}
+
+.menu-item-danger:focus-visible,
+.menu-item-danger:active,
+.menu-item-danger:focus-visible .icon,
+.menu-item-danger:active .icon {
+  color: #ffffff;
+  background: var(--error-solid);
+  border-color: var(--error-solid);
+}
+
+.lang-switch button:not([aria-pressed='true']):focus-visible,
+.lang-switch button:not([aria-pressed='true']):active {
+  color: #ffffff;
+  background: rgba(52, 200, 232, 0.18);
+}
+
+@media (hover: hover) {
+  .account-button:hover {
+    background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+    border-color: var(--accent-1);
+    box-shadow:
+      0 0 0 3px rgba(52, 200, 232, 0.28),
+      var(--shadow-raised);
+  }
+
+  .account-button:hover > .icon {
+    color: var(--accent-1);
+  }
+
+  .menu-item:hover {
+    background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+    border-color: var(--accent-1);
+    transform: translateX(3px);
+  }
+
+  .menu-item:hover .icon {
+    color: var(--accent-1);
+  }
+
+  .menu-item-danger:hover,
+  .menu-item-danger:hover .icon {
+    color: #ffffff;
+    background: var(--error-solid);
+    border-color: var(--error-solid);
+  }
+
+  .lang-switch button:not([aria-pressed='true']):hover {
+    color: #ffffff;
+    background: rgba(52, 200, 232, 0.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-button,
+  .account-button > .icon,
+  .menu-item,
+  .menu-item .icon,
+  .lang-switch button {
+    transition: none;
+  }
+
+  .account-button:active,
+  .menu-item:hover,
+  .menu-item:active,
+  .lang-switch button:active {
+    transform: none;
+  }
 }
 
 main {
@@ -54,128 +460,13 @@ main {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-.muted {
-  color: var(--muted);
-  margin: 0;
-}
-
-.small {
-  font-size: 0.85rem;
-}
-
-.error {
-  color: var(--error);
-  margin: 0;
-  font-weight: 600;
-}
-
-.input {
-  min-height: 56px;
-  padding: 0 16px;
-  font-size: 1.2rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border: 2px solid var(--muted);
-  border-radius: var(--radius);
-}
-
-.input[aria-invalid='true'] {
-  border-color: var(--error);
-}
-
-.btn {
-  min-height: 56px;
-  min-width: 44px;
-  padding: 0 20px;
-  font-size: 1.1rem;
-  font-weight: 700;
-  border: 0;
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.btn-primary {
-  background: var(--brand);
-  color: var(--brand-ink);
-}
-
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.btn-xl {
-  min-height: 96px;
-  font-size: 1.4rem;
-}
-
-.link {
-  min-height: 44px;
-  background: none;
-  border: 0;
-  color: inherit;
-  text-decoration: underline;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-.banner {
-  padding: 12px 16px;
-  font-weight: 600;
-}
-
-.banner-warn {
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-}
-
-:focus-visible {
-  outline: 3px solid #f59e0b;
-  outline-offset: 2px;
-}
-
-.topbar-actions {
+.stack-tight {
   display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.topbar-user {
-  max-width: 10rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-
-/* Credentials keep their case (Lot No. inputs are upper-cased). */
-.input-plain {
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.btn-secondary {
-  background: #ffffff;
-  color: var(--brand);
-  border: 2px solid var(--brand);
-}
-
-h1 {
-  font-size: 1.4rem;
-  margin: 0;
-}
-
-h2 {
-  font-size: 1.1rem;
-  margin: 8px 0 0;
-}
-
-.center {
-  text-align: center;
-  align-items: center;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .row {
@@ -188,6 +479,211 @@ h2 {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
+}
+
+.center {
+  text-align: center;
+  align-items: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+h2 {
+  margin: 8px 0 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.error {
+  margin: 0;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* Text field: recessed dark well, cyan ring when focused. */
+.input {
+  min-height: 56px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--field);
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.input::placeholder {
+  color: var(--muted-2);
+}
+
+.input:focus {
+  border-color: var(--accent-1);
+  outline: none;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 3px rgba(52, 200, 232, 0.35);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+/* Credentials keep their case (Lot No. inputs are upper-cased). */
+.input-plain {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.textarea {
+  min-height: 88px;
+  padding: 12px 16px;
+}
+
+/* Buttons: 56 px for gloves. Primary = blue gradient tile; secondary = raised dark tile. */
+.btn {
+  min-height: 56px;
+  min-width: 44px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.btn-primary {
+  color: #ffffff;
+  background: var(--grad-button);
+  box-shadow:
+    0 10px 22px rgba(46, 80, 200, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.btn-secondary {
+  color: var(--ink);
+  background: var(--grad-raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-raised);
+}
+
+.btn-danger {
+  color: #ffffff;
+  background: var(--error-solid);
+}
+
+/* Buttons with a leading icon (Save ✓, Cancel ✕). */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Button hover / keyboard focus / press (all screens). Primary keeps white text at AA:
+   the hover gradient is deeper, not lighter (white on #1466a3 6.1:1, on #5a5cf5 4.9:1),
+   and a cyan ring shows it is active. Danger goes darker red (white stays above 5.6:1). */
+.btn,
+.btn .icon,
+.admin-link,
+.admin-link .icon {
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.btn-primary:not(:disabled):focus-visible,
+.btn-primary:not(:disabled):active {
+  background: linear-gradient(135deg, #1466a3 0%, #5a5cf5 100%);
+  box-shadow:
+    0 0 0 3px rgba(52, 200, 232, 0.35),
+    0 12px 26px rgba(46, 80, 200, 0.6);
+}
+
+.btn-secondary:not(:disabled):focus-visible,
+.btn-secondary:not(:disabled):active {
+  background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+  border-color: var(--accent-1);
+  box-shadow:
+    0 0 0 3px rgba(52, 200, 232, 0.28),
+    var(--shadow-raised);
+}
+
+.btn-secondary:not(:disabled):focus-visible .icon,
+.btn-secondary:not(:disabled):active .icon {
+  color: var(--accent-1);
+}
+
+.btn-danger:not(:disabled):focus-visible,
+.btn-danger:not(:disabled):active {
+  background: #a61f1f;
+  box-shadow: 0 0 0 3px rgba(255, 179, 179, 0.35);
+}
+
+.btn:not(:disabled):active,
+.admin-link:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .btn-primary:not(:disabled):hover {
+    background: linear-gradient(135deg, #1466a3 0%, #5a5cf5 100%);
+    box-shadow:
+      0 0 0 3px rgba(52, 200, 232, 0.35),
+      0 12px 26px rgba(46, 80, 200, 0.6);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary:not(:disabled):hover {
+    background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+    border-color: var(--accent-1);
+    box-shadow:
+      0 0 0 3px rgba(52, 200, 232, 0.28),
+      var(--shadow-raised);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary:not(:disabled):hover .icon {
+    color: var(--accent-1);
+  }
+
+  .btn-danger:not(:disabled):hover {
+    background: #a61f1f;
+    box-shadow: 0 0 0 3px rgba(255, 179, 179, 0.35);
+    transform: translateY(-1px);
+  }
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-xl {
+  min-height: 96px;
+  font-size: 1.4rem;
+  border-radius: var(--radius-lg);
 }
 
 .btn-grow {
@@ -203,17 +699,32 @@ h2 {
   text-decoration: none;
 }
 
-.stack-tight {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.link {
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--accent-ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
+:focus-visible {
+  outline: 3px solid var(--accent-1);
+  outline-offset: 2px;
+}
+
+/* Card: raised gradient panel with a hairline light edge (opaque, so text stays readable
+   over the gradient band). */
 .card {
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid #d5dbe1;
-  border-radius: var(--radius);
+  padding: 18px;
+  background: var(--grad-card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .plain-list {
@@ -222,51 +733,224 @@ h2 {
   padding: 0;
 }
 
-/* Top-bar Area chip (prototype): code badge, name, "change". */
+.banner {
+  margin: 0;
+  padding: 12px 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  border-radius: var(--radius-lg);
+}
+
+.banner-warn {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-edge);
+}
+
+.banner-info {
+  font-weight: 400;
+  color: var(--ink-3);
+  background: var(--grad-card);
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--accent-1);
+  box-shadow: var(--shadow-card);
+}
+
+.banner-info strong {
+  color: var(--ink);
+}
+
+/* "Blocked": orange warning (semantic colour, kept). */
+.blocked {
+  padding: 16px;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 2px solid var(--warn-edge);
+  border-radius: var(--radius-lg);
+}
+
+.blocked-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffe2b0;
+}
+
+.rule-note {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--ink-3);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+/* Work-Area bar under the header (operators): the whole bar is one big "change" button. */
+.area-bar {
+  padding: 0 12px 10px;
+}
+
 .area-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  max-width: 14rem;
-  padding: 0 12px;
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 999px;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 8px 6px 10px;
   font: inherit;
-  font-size: 0.85rem;
+  color: var(--ink);
+  text-align: left;
+  background: var(--grad-raised);
+  border: 1px solid rgba(52, 200, 232, 0.45);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
   cursor: pointer;
+}
+
+.area-chip-pin {
+  display: flex;
+  color: var(--accent-ink);
+}
+
+.area-chip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.area-chip-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.area-chip-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .area-chip-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .area-chip-change {
-  text-decoration: underline;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--grad-button);
+  border-radius: 999px;
+}
+
+/* Hover / keyboard focus / press: the bar lights up and the "change" pill turns solid cyan
+   with dark text (#10141c on #34c8e8 = 9.3:1), so it is clear the whole bar is tappable. */
+.area-chip,
+.area-chip-pin,
+.area-chip-change,
+.area-chip-change .icon {
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.area-chip:focus-visible,
+.area-chip:active {
+  background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+  border-color: var(--accent-1);
+  box-shadow:
+    0 0 0 3px rgba(52, 200, 232, 0.28),
+    var(--shadow-raised);
+}
+
+.area-chip:focus-visible .area-chip-pin,
+.area-chip:active .area-chip-pin {
+  color: var(--accent-1);
+}
+
+.area-chip:focus-visible .area-chip-change,
+.area-chip:active .area-chip-change {
+  color: #10141c;
+  background: var(--accent-1);
+}
+
+.area-chip:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .area-chip:hover {
+    background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+    border-color: var(--accent-1);
+    box-shadow:
+      0 0 0 3px rgba(52, 200, 232, 0.28),
+      var(--shadow-raised);
+    transform: translateY(-1px);
+  }
+
+  .area-chip:hover .area-chip-pin {
+    color: var(--accent-1);
+  }
+
+  .area-chip:hover .area-chip-change {
+    color: #10141c;
+    background: var(--accent-1);
+  }
+
+  .area-chip:hover .area-chip-change .icon {
+    transform: rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .area-chip,
+  .area-chip-pin,
+  .area-chip-change,
+  .area-chip-change .icon {
+    transition: none;
+  }
+
+  .area-chip:hover,
+  .area-chip:active,
+  .area-chip:hover .area-chip-change .icon {
+    transform: none;
+  }
 }
 
 .area-code {
   padding: 2px 6px;
   font-weight: 700;
-  color: #16202b;
-  background: #f2a66b;
+  color: #ffffff;
+  background: var(--grad-button);
   border-radius: 6px;
 }
 
+/* Area code tile: like the design's category tiles. */
 .area-code-lg {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  color: #ffffff;
-  background: #16202b;
-  border-radius: 12px;
+  width: 54px;
+  height: 54px;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--grad-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
 }
 
 .area-row {
@@ -274,18 +958,26 @@ h2 {
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 76px;
-  padding: 12px 14px;
+  min-height: 80px;
+  padding: 12px 16px;
   font: inherit;
   text-align: left;
-  background: #ffffff;
-  border: 1px solid #d5dbe1;
-  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--grad-card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
 }
 
 .area-row-current {
-  border: 2px solid var(--brand);
+  border: 1.5px solid var(--accent-1);
+}
+
+.area-row-current .area-code-lg {
+  color: #ffffff;
+  background: var(--grad-button);
+  border-color: transparent;
 }
 
 .area-row-text {
@@ -294,14 +986,103 @@ h2 {
   flex-direction: column;
 }
 
+/* "Choose" pill (same look as the Area bar's "change" pill); the current Area shows a
+   quiet "in use" pill instead. */
 .area-row-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
   font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--brand);
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--grad-button);
+  border-radius: 999px;
+}
+
+.area-row-current .area-row-cta {
+  color: var(--accent-soft-ink);
+  background: var(--accent-soft);
+}
+
+/* Hover / keyboard focus / press: same feedback as the Area bar. The row lights up with a
+   cyan edge, the code tile fills, and the pill turns solid cyan with dark text (9.3:1). */
+.area-row,
+.area-row .area-code-lg,
+.area-row-cta {
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.area-row:focus-visible,
+.area-row:active {
+  background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+  border-color: var(--accent-1);
+  box-shadow:
+    0 0 0 3px rgba(52, 200, 232, 0.28),
+    var(--shadow-card);
+}
+
+.area-row:focus-visible .area-code-lg,
+.area-row:active .area-code-lg {
+  color: #ffffff;
+  background: var(--grad-button);
+  border-color: transparent;
+}
+
+.area-row:focus-visible .area-row-cta,
+.area-row:active .area-row-cta {
+  color: #10141c;
+  background: var(--accent-1);
+}
+
+.area-row:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .area-row:hover {
+    background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+    border-color: var(--accent-1);
+    box-shadow:
+      0 0 0 3px rgba(52, 200, 232, 0.28),
+      var(--shadow-card);
+    transform: translateY(-2px);
+  }
+
+  .area-row:hover .area-code-lg {
+    color: #ffffff;
+    background: var(--grad-button);
+    border-color: transparent;
+  }
+
+  .area-row:hover .area-row-cta {
+    color: #10141c;
+    background: var(--accent-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .area-row,
+  .area-row .area-code-lg,
+  .area-row-cta {
+    transition: none;
+  }
+
+  .area-row:hover,
+  .area-row:active {
+    transform: none;
+  }
 }
 
 .lot-no {
-  font-size: 1.6rem;
+  font-size: 1.7rem;
+  font-weight: 800;
   letter-spacing: 0.02em;
 }
 
@@ -309,13 +1090,20 @@ h2 {
   padding: 2px 10px;
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--brand);
-  background: #e8f0f8;
+  color: var(--accent-soft-ink);
+  background: var(--accent-soft);
   border-radius: 999px;
 }
 
-.recent li + li {
-  border-top: 1px solid #e4e8ec;
+.badge-muted {
+  margin-left: 6px;
+  color: var(--ink-3);
+  background: var(--field);
+}
+
+.recent li + li,
+.history li + li {
+  border-top: 1px solid var(--line);
 }
 
 .recent-row {
@@ -329,50 +1117,11 @@ h2 {
   text-decoration: none;
 }
 
-.banner {
-  border-radius: var(--radius);
-  margin: 0;
-  line-height: 1.5;
-}
-
-.banner-info {
-  font-weight: 400;
-  color: #334155;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-}
-
-.banner-info strong {
-  color: #1e3a8a;
-}
-
-/* Prototype "Blocked": orange warning. */
-.blocked {
-  padding: 16px;
-  color: #431407;
-  background: #fff7ed;
-  border: 2px solid #fb923c;
-  border-radius: var(--radius);
-}
-
-.blocked-title {
-  font-size: 1.2rem;
-  color: #7c2d12;
-}
-
-.rule-note {
-  margin: 0;
-  padding: 10px 12px;
-  color: #52606d;
-  background: #f3f4f6;
-  border-radius: 10px;
-}
-
-/* Photos: 3 per row on a phone, square tiles (prototype). */
+/* Photos: 3 per row on a phone, square tiles. */
 .photo-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -382,8 +1131,9 @@ h2 {
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #b8c4ce;
-  border-radius: 10px;
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
 }
 
 .photo img {
@@ -402,19 +1152,39 @@ h2 {
   right: 6px;
   bottom: 6px;
   width: calc(100% - 12px);
-  height: 10px;
+  height: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.photo progress::-webkit-progress-bar {
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+}
+
+.photo progress::-webkit-progress-value {
+  background: var(--grad-accent);
+  border-radius: 4px;
+}
+
+.photo progress::-moz-progress-bar {
+  background: var(--accent-1);
+  border-radius: 4px;
 }
 
 .tag-new {
   position: absolute;
   top: 6px;
   left: 6px;
-  padding: 1px 6px;
+  padding: 1px 8px;
   font-size: 0.75rem;
   font-weight: 700;
   color: #ffffff;
-  background: #1e7a4c;
-  border-radius: 6px;
+  background: var(--success);
+  border-radius: 999px;
 }
 
 .photo-remove {
@@ -426,7 +1196,7 @@ h2 {
   font-size: 1.4rem;
   line-height: 1;
   color: #ffffff;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(16, 20, 28, 0.7);
   border: 0;
   border-radius: 999px;
   cursor: pointer;
@@ -439,17 +1209,18 @@ h2 {
   flex-direction: column;
   gap: 2px;
   padding: 4px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(27, 34, 48, 0.94);
   border-radius: 8px;
 }
 
 .photo-action {
   min-height: 44px;
+  font: inherit;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--brand);
-  background: #ffffff;
-  border: 2px solid var(--brand);
+  color: var(--ink);
+  background: var(--grad-raised);
+  border: 1px solid var(--accent-1);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -464,10 +1235,10 @@ h2 {
   aspect-ratio: 1;
   font: inherit;
   font-weight: 700;
-  color: var(--brand);
-  background: #ffffff;
-  border: 2px dashed var(--brand);
-  border-radius: 10px;
+  color: var(--accent-ink);
+  background: var(--grad-raised);
+  border: 1.5px dashed var(--accent-1);
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -479,9 +1250,36 @@ h2 {
   opacity: 0.45;
 }
 
-.textarea {
-  min-height: 88px;
-  padding: 12px 16px;
+/* Report: photo tiles open full screen; history rows pick a version. */
+.photo-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.history-row-active {
+  background: var(--accent-soft);
+  box-shadow: inset 4px 0 0 var(--accent-1);
 }
 
 /* Full-screen camera / scanner. */
@@ -493,7 +1291,7 @@ h2 {
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: #ffffff;
+  background: var(--page);
   overflow: auto;
 }
 
@@ -504,13 +1302,14 @@ h2 {
 .sheet-dark {
   overflow: hidden;
   color: #ffffff;
-  background: #16202b;
+  background: #10141c;
 }
 
 .sheet-title {
   margin: 0;
   font-size: 0.9rem;
-  color: #c7d0d9;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .viewfinder {
@@ -523,8 +1322,9 @@ h2 {
   min-width: 0;
   min-height: 240px;
   overflow: hidden;
-  background: #2a3440;
-  border-radius: 16px;
+  background: var(--page-deep);
+  border: 1px solid var(--edge);
+  border-radius: 24px;
 }
 
 /* Absolutely placed so the camera's native resolution never widens the layout. */
@@ -543,11 +1343,13 @@ h2 {
   left: 12px;
   right: 12px;
   bottom: 12px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   font-size: 0.75rem;
   line-height: 1.6;
-  background: rgba(0, 0, 0, 0.6);
-  border-radius: 8px;
+  background: rgba(16, 20, 28, 0.7);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
 }
 
 .error-on-dark {
@@ -578,8 +1380,9 @@ h2 {
   width: 76px;
   height: 76px;
   background: #ffffff;
-  border: 6px solid #9aa5b1;
+  border: 6px solid var(--accent-1);
   border-radius: 999px;
+  box-shadow: 0 0 0 4px rgba(78, 74, 242, 0.45);
   cursor: pointer;
 }
 
@@ -588,7 +1391,14 @@ h2 {
   cursor: not-allowed;
 }
 
-/* Prototype "Saved": green check. */
+.viewer-img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+
+/* "Saved": green check (semantic colour, kept). */
 .saved-check {
   display: flex;
   align-items: center;
@@ -599,72 +1409,12 @@ h2 {
   font-size: 2.6rem;
   font-weight: 700;
   color: #ffffff;
-  background: #1e7a4c;
+  background: var(--success);
   border-radius: 44px;
+  box-shadow: 0 10px 24px rgba(30, 122, 76, 0.5);
 }
 
-/* Phones (spec section 6, 390–412 px wide): the top bar wraps instead of widening the page. */
-.topbar {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 6px 16px;
-}
-
-.topbar-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0 12px;
-}
-
-@media (max-width: 480px) {
-  .topbar-user {
-    display: none;
-  }
-}
-
-/* Report (M5): photo tiles open full screen; history rows pick a version. */
-.photo-open {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: zoom-in;
-}
-
-.history li + li {
-  border-top: 1px solid #e4e8ec;
-}
-
-.history-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 56px;
-  padding: 10px 4px;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.history-row-active {
-  background: #eef4fa;
-  box-shadow: inset 4px 0 0 var(--brand);
-}
-
-.viewer-img {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  object-fit: contain;
-}
-
-/* Admin (M5). */
+/* Admin. */
 .admin-area,
 .audit-row {
   display: flex;
@@ -677,13 +1427,98 @@ h2 {
   display: block;
 }
 
-.badge-muted {
-  margin-left: 6px;
-  color: #4b5563;
-  background: #e5e7eb;
+/* Per-Area shortcuts in the admin list: icon pills (Users and roles, Audit log). */
+.admin-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.btn-danger {
-  color: #ffffff;
-  background: var(--error);
+.admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--grad-raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-raised);
+}
+
+.admin-link .icon {
+  color: var(--accent-ink);
+}
+
+.admin-link:focus-visible,
+.admin-link:active {
+  background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+  border-color: var(--accent-1);
+  box-shadow:
+    0 0 0 3px rgba(52, 200, 232, 0.28),
+    var(--shadow-raised);
+}
+
+.admin-link:focus-visible .icon,
+.admin-link:active .icon {
+  color: var(--accent-1);
+}
+
+@media (hover: hover) {
+  .admin-link:hover {
+    background: linear-gradient(160deg, #414c66 0%, #222a38 100%);
+    border-color: var(--accent-1);
+    box-shadow:
+      0 0 0 3px rgba(52, 200, 232, 0.28),
+      var(--shadow-raised);
+    transform: translateY(-1px);
+  }
+
+  .admin-link:hover .icon {
+    color: var(--accent-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn .icon,
+  .admin-link,
+  .admin-link .icon {
+    transition: none;
+  }
+
+  .btn:hover,
+  .btn:active,
+  .admin-link:hover,
+  .admin-link:active {
+    transform: none !important;
+  }
+}
+
+/* Native controls used in Admin (selects, checkboxes) follow the dark scheme. */
+select,
+input[type='checkbox'] {
+  accent-color: var(--accent-1);
+}
+
+select {
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .camera-overlay {
+    backdrop-filter: none;
+    background: #10141c;
+  }
 }

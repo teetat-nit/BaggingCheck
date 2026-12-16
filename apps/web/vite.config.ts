@@ -55,8 +55,8 @@ export default defineConfig(({ command }) => {
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
-          theme_color: '#0f4c81',
-          background_color: '#ffffff',
+          theme_color: '#242c3b',
+          background_color: '#242c3b',
           icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
         },
         workbox: {

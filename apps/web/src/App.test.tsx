@@ -46,8 +46,24 @@ describe('App shell (signed in via restored session)', () => {
     renderApp();
     expect(await screen.findByText('บันทึกรูปประกอบ Lot')).toBeInTheDocument();
     expect(screen.getByText(ME.displayName)).toBeInTheDocument();
+    const account = screen.getByRole('button', { name: `บัญชีของฉัน: ${ME.displayName}` });
+    expect(account).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(account);
+    expect(account).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Operator', { selector: '.role-badge' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(await screen.findByText('Record Lot photos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('closes the account panel with Escape and returns focus to the button', async () => {
+    renderApp();
+    const account = await screen.findByRole('button', { name: /^บัญชีของฉัน/ });
+    fireEvent.click(account);
+    expect(screen.getByRole('region', { name: 'บัญชีของฉัน' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'บัญชีของฉัน' })).not.toBeInTheDocument();
+    expect(account).toHaveFocus();
   });
 
   it('validates the Lot No. live with the shared rule and normalises it', async () => {
@@ -160,7 +176,8 @@ describe('local sign-in', () => {
   it('signs out back to the login page and ends the server session', async () => {
     const { state } = installFakeApi({ session: true });
     renderApp('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'ออกจากระบบ' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^บัญชีของฉัน/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'ออกจากระบบ' }));
     expect(await screen.findByLabelText('ชื่อผู้ใช้')).toBeInTheDocument();
     expect(state.session).toBe(false);
     expect(state.calls).toContain('POST /auth/logout');
