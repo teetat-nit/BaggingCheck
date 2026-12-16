@@ -8,6 +8,8 @@ Update it in the same PR as any infra change.
 Monthly estimate, budget proposal and growth forecast (serverless, Thailand prices, pilot to all warehouses
 and external users):
 [cost-estimate.md](cost-estimate.md).
+Budget set-up proposal for approval (per-environment AWS Budgets, alerts, change rules):
+[budget-proposal.md](budget-proposal.md).
 
 Cost priority: see [ADR-000](adr/000-well-architected-priorities.md) (Cost 40% weight).
 

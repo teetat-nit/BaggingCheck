@@ -6,6 +6,7 @@
 //   pnpm poc:diff                   # read-only preview of what a deploy would change
 //   pnpm poc:setup                  # re-run only the DB setup task
 //   pnpm loadtest:seed -- --target poc   # load-test users + Lots (runs `seed-loadtest` here)
+//   node tools/poc-deploy.mjs reset-db --yes   # wipe the POC DB, rebuild it with the demo seed
 //   pnpm poc:start                  # start the database and API now (outside 08:00-17:00)
 //   pnpm poc:stop                   # stop them now; the schedule starts them again on the next weekday
 //   pnpm poc:status                 # read-only: is it running?
@@ -349,6 +350,38 @@ const commands = {
       env,
     });
   },
+  // Wipes the POC database (synthetic data only) and rebuilds it: roles, migrations, demo seed.
+  // The append-only triggers stay on: the whole database is dropped instead of deleting rows.
+  // Photos already in S3 stay until their lifecycle rules remove them.
+  'reset-db': async () => {
+    identity();
+    if (!yes) fail('reset-db deletes every Lot, user and audit row in the POC: add --yes');
+    const o = outputs();
+    step('Stopping the API so nothing writes during the reset');
+    scaleApi(o, 0);
+    const drop = [
+      "const pg = require('pg');",
+      '(async () => {',
+      '  const c = new pg.Client({ connectionString: process.env.ADMIN_DATABASE_URL });',
+      '  await c.connect();',
+      "  await c.query('DROP DATABASE IF EXISTS bagcheck WITH (FORCE)');",
+      '  await c.end();',
+      "  console.log('dropped database bagcheck');",
+      '})().catch((e) => { console.error(e.message); process.exit(1); });',
+    ].join(' ');
+    runSetup(o, {
+      title: 'Dropping the POC database, then bootstrap, migrations and demo seed',
+      command: [
+        'sh',
+        '-c',
+        `cd /app/apps/api && node -e "${drop}" && sh /app/infra/docker/setup.sh`,
+      ],
+      env: {},
+    });
+    await startAll();
+    await smoke(o.Url);
+    console.log(`\n✓ POC database reset: ${o.Url} (demo seed users only)`);
+  },
   start: async () => {
     identity();
     await startAll();
@@ -394,7 +427,7 @@ const commands = {
 const cmd = commands[args.find((a) => !a.startsWith('-')) ?? ''];
 if (!cmd) {
   console.error(
-    'usage: node tools/poc-deploy.mjs deploy|diff|setup|seed-loadtest|start|stop|status|destroy [--yes]',
+    'usage: node tools/poc-deploy.mjs deploy|diff|setup|seed-loadtest|reset-db|start|stop|status|destroy [--yes]',
   );
   process.exit(2);
 }

@@ -156,7 +156,9 @@ Nothing in the scripts is tied to one size. To plan for growth:
 
 - Load-test users and Lots are synthetic and stay in the target database: `LT-…` (saved by
   runs), `P{AREA}-…` (preloaded) and Areas `LT05`+ (levels above 4 Areas). Rows are append-only
-  by design, so remove them by recreating the environment, not by deleting rows.
+  by design, so remove them by recreating the environment, not by deleting rows. On the POC:
+  `node tools/poc-deploy.mjs reset-db --yes` drops the database and rebuilds it with the demo
+  seed (the triggers stay on).
 - Runs upload real objects: about 2 MB per save at 400 KB per photo. A 13-minute rollout `load`
   run saves about 40 Lots (~80 MB).
 - On the POC, a `load` run adds API Gateway, Fargate and S3 requests worth cents, but the
