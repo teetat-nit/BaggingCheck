@@ -245,3 +245,20 @@ by the API under `exports/` with a 1-day lifecycle and a presigned link; `GET /a
   USD 300 a month across all environments (Prod 200, Dev 50, Test 50), USD 3,600 for year 1;
   expected year-1 spend USD 1,500–2,300. AWS Budgets per environment with alerts at 50 / 80 /
   100% and forecast, Cost Anomaly Detection, change rules and a setup checklist.
+
+## S3 photo bucket hardening (SEC-04, PDPA)
+
+- `infra/lib/private-bucket.ts` `hardenPrivateBucket()` (reused in M6): bucket-policy denies so
+  that only the API's role reads or writes object data (admins, other workloads and anonymous
+  callers are refused whatever IAM grants; presigned URLs act as the API role), and every write
+  must use SSE-KMS with the app key. On the bucket: TLS 1.2 minimum, ACLs disabled (bucket owner
+  enforced), CORS limited to the headers a presigned upload signs.
+- **Deployed to the POC 2026-12-16.** End to end as the synthetic demo users: presign, PUT, confirm,
+  save, view (bytes match), zip export and download all pass; an operator export is still 403 (API
+  role check); CORS refuses an unsigned header. Direct access with the account admin role:
+  GetObject, HeadObject and PutObject (with or without the app key) are refused by the bucket
+  policy; an unsigned GET is 403; the policy status is not public. Listing object names stays
+  possible for admins (keys hold Lot No. and a UUID, no personal data).
+- Found: the account-level S3 Block Public Access is not configured (shared Happy Path account);
+  turning it on is for GC IT to decide. For Prod (M6): CloudTrail data events on the photo bucket,
+  sign the exact file size into the upload URL, decide on S3 Object Lock for evidence.
