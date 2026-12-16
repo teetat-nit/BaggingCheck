@@ -122,6 +122,70 @@ describe('BagCheck POC stack', () => {
     });
   });
 
+  it('disables ACLs and refuses TLS older than 1.2 (SEC-04)', () => {
+    t.hasResourceProperties('AWS::S3::Bucket', {
+      OwnershipControls: { Rules: [{ ObjectOwnership: 'BucketOwnerEnforced' }] },
+    });
+    t.hasResourceProperties('AWS::S3::BucketPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: 'Deny',
+            Condition: { NumericLessThan: { 's3:TlsVersion': 1.2 } },
+          }),
+        ]),
+      },
+    });
+  });
+
+  it('refuses writes without SSE-KMS or with another key (SEC-04)', () => {
+    t.hasResourceProperties('AWS::S3::BucketPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: 'DenyWritesWithoutSseKms',
+            Effect: 'Deny',
+            Action: 's3:PutObject',
+            Condition: { StringNotEquals: { 's3:x-amz-server-side-encryption': 'aws:kms' } },
+          }),
+          Match.objectLike({
+            Sid: 'DenyWritesWithOtherKey',
+            Effect: 'Deny',
+            Action: 's3:PutObject',
+            Condition: {
+              StringNotEquals: {
+                's3:x-amz-server-side-encryption-aws-kms-key-id': Match.anyValue(),
+              },
+            },
+          }),
+        ]),
+      },
+    });
+  });
+
+  it('lets only the API role read or write photo bytes, whatever IAM grants elsewhere', () => {
+    const policy = Object.values(t.findResources('AWS::S3::BucketPolicy'))[0] as {
+      Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } };
+    };
+    const deny = policy.Properties.PolicyDocument.Statement.find(
+      (st) => st.Sid === 'DenyObjectDataExceptApp',
+    );
+    expect(deny).toMatchObject({ Effect: 'Deny', Principal: { AWS: '*' } });
+    expect(deny?.Action).toEqual(expect.arrayContaining(['s3:GetObject', 's3:PutObject']));
+    const roles = (deny?.Condition as { ArnNotEquals: { 'aws:PrincipalArn': unknown } })
+      .ArnNotEquals['aws:PrincipalArn'];
+    expect(JSON.stringify(roles)).toContain('ApiTaskTaskRole');
+  });
+
+  it('allows only the signed upload headers from the app origin in CORS (SEC-05)', () => {
+    const bucket = Object.values(t.findResources('AWS::S3::Bucket'))[0] as {
+      Properties: { CorsConfiguration: { CorsRules: { AllowedHeaders: string[] }[] } };
+    };
+    const headers = bucket.Properties.CorsConfiguration.CorsRules[0]?.AllowedHeaders ?? [];
+    expect(headers).not.toContain('*');
+    expect(headers).toEqual(expect.arrayContaining(['content-type', 'x-amz-checksum-sha256']));
+  });
+
   it('routes only requests carrying the API Gateway header to BagCheck on the shared load balancer', () => {
     t.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
       Priority: 10,

@@ -11,6 +11,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import type { Construct } from 'constructs';
 import { OfficeHours, type OfficeHoursSettings } from './office-hours.js';
+import { hardenPrivateBucket } from './private-bucket.js';
 
 /** Same as EXPORT_EXPIRY_DAYS in @bagcheck/contracts (report zips, ADR-014). */
 const EXPORT_EXPIRY_DAYS = 1;
@@ -177,7 +178,10 @@ export class BagcheckPocStack extends cdk.Stack {
       encryptionKey: key,
       bucketKeyEnabled: true,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      // ACLs off: only the bucket policy and IAM decide access (no object can be made public).
+      objectOwnership: s3.ObjectOwnership.BUCKET_OWNER_ENFORCED,
       enforceSSL: true,
+      minimumTLSVersion: 1.2,
       versioned: true,
       lifecycleRules: [
         {
@@ -229,7 +233,14 @@ export class BagcheckPocStack extends cdk.Stack {
     photos.addCorsRule({
       allowedOrigins: [appOrigin],
       allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET, s3.HttpMethods.HEAD],
-      allowedHeaders: ['*'],
+      // Only the headers a presigned upload signs (SEC-05), not any header.
+      allowedHeaders: [
+        'content-type',
+        'x-amz-checksum-sha256',
+        'x-amz-sdk-checksum-algorithm',
+        'x-amz-server-side-encryption',
+        'x-amz-server-side-encryption-aws-kms-key-id',
+      ],
       exposedHeaders: ['ETag'],
       maxAge: 3000,
     });
@@ -282,6 +293,9 @@ export class BagcheckPocStack extends cdk.Stack {
       photos.grantPut(apiTask.taskRole, prefix);
       photos.grantRead(apiTask.taskRole, prefix);
     }
+    // Bucket-policy guard rails: SSE-KMS with this key on every write, and only the API's role
+    // may read or write photo bytes (phones act through its presigned URLs).
+    hardenPrivateBucket(photos, { key, dataRoles: [apiTask.taskRole] });
 
     const service = new ecs.FargateService(this, 'Api', {
       serviceName: 'bagcheck-poc-api',
