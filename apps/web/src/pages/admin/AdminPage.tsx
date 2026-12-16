@@ -11,6 +11,7 @@ import { type SyntheticEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Route, Routes, useParams } from 'react-router';
 import { areaName } from '../../area/area-name.js';
+import { AuditIcon, CheckIcon, CloseIcon, UsersIcon } from '../../components/icons.js';
 import { useOnline } from '../../hooks/useOnline.js';
 import {
   assignUser,
@@ -129,11 +130,13 @@ const AreaList = () => {
                   {t('admin.lots', { count: a.lotCount })}
                 </span>
                 <br />
-                <span className="row small">
-                  <Link className="link" to={`areas/${encodeURIComponent(a.id)}/users`}>
+                <span className="admin-links">
+                  <Link className="admin-link" to={`areas/${encodeURIComponent(a.id)}/users`}>
+                    <UsersIcon />
                     {t('admin.users')}
                   </Link>
-                  <Link className="link" to={`areas/${encodeURIComponent(a.id)}/audit`}>
+                  <Link className="admin-link" to={`areas/${encodeURIComponent(a.id)}/audit`}>
+                    <AuditIcon />
                     {t('admin.audit')}
                   </Link>
                 </span>
@@ -342,18 +345,20 @@ const AreaForm = ({
       <div className="row">
         <button
           type="submit"
-          className="btn btn-primary btn-grow"
+          className="btn btn-primary btn-grow btn-icon"
           disabled={!online || save.isPending}
         >
+          <CheckIcon />
           {save.isPending ? t('admin.saving') : t('admin.save')}
         </button>
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary btn-icon"
           onClick={() => {
             onDone('');
           }}
         >
+          <CloseIcon />
           {t('admin.cancel')}
         </button>
       </div>

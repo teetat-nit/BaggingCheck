@@ -13,7 +13,7 @@ export const signIn = async (page: Page, username: string) => {
   await page.getByLabel('ชื่อผู้ใช้').fill(username);
   await page.getByLabel('รหัสผ่าน').fill(PASSWORD);
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
-  await expect(page.getByRole('button', { name: 'ออกจากระบบ' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^บัญชีของฉัน/ })).toBeVisible();
 };
 
 /** Spec section 6 (phones on the line): nothing may make the page scroll sideways. */
