@@ -24,13 +24,13 @@
     "openapi:update": "node scripts/openapi-update.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1189.0",
-    "@aws-sdk/s3-request-presigner": "3.1189.0",
+    "@aws-sdk/client-s3": "3.1197.0",
+    "@aws-sdk/s3-request-presigner": "3.1197.0",
     "@bagcheck/contracts": "workspace:*",
-    "@nestjs/common": "12.6.3",
-    "@nestjs/core": "12.6.3",
-    "@nestjs/platform-express": "12.6.3",
-    "@nestjs/swagger": "12.1.3",
+    "@nestjs/common": "12.7.6",
+    "@nestjs/core": "12.7.6",
+    "@nestjs/platform-express": "12.7.6",
+    "@nestjs/swagger": "12.2.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "class-transformer": "0.5.1",
@@ -42,11 +42,11 @@
   },
   "devDependencies": {
     "@bagcheck/config": "workspace:*",
-    "@nestjs/cli": "12.0.15",
+    "@nestjs/cli": "12.1.0",
     "@nestjs/schematics": "12.0.17",
-    "@nestjs/testing": "12.6.3",
-    "@swc/core": "1.16.30",
-    "@testcontainers/postgresql": "12.2.2",
+    "@nestjs/testing": "12.7.6",
+    "@swc/core": "1.16.32",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/express": "5.0.6",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
@@ -55,10 +55,10 @@
     "dotenv": "18.0.10",
     "prisma": "7.10.1",
     "supertest": "7.3.2",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "unplugin-swc": "2.0.0",
-    "vite": "8.4.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
